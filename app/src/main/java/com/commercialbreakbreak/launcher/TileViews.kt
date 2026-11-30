@@ -1,5 +1,6 @@
 package com.commercialbreakbreak.launcher
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -14,6 +15,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -37,7 +39,7 @@ class TileViews(private val activity: Activity) {
     /** A tile: the app's banner, or its icon and name on a card when it has no banner. */
     fun card(tile: Tile, width: Int, menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?): View {
         val onClick = { launch(tile.intent, tile.label) }
-        val banner = tile.banner ?: return iconCard(tile.icon, tile.label, tile.key, width, width * 9 / 16, menu, focused, onClick)
+        val banner = tile.banner ?: return iconCard(tile.icon, tile.label, tile.key, width, width * 9 / 16, menu, focused, onClick = onClick)
         val face = ImageView(activity).apply {
             setImageDrawable(banner)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -45,12 +47,16 @@ class TileViews(private val activity: Activity) {
         return frame(face, tile.key, width, width * 9 / 16, menu, focused, onClick)
     }
 
-    /** A card with an icon and a name under it. */
+    /**
+     * A card with an icon and a name under it. [iconSize] (px) is the icon's size: by default 40 dp
+     * on small cards and 48 on larger ones (the home screen's phone-app squares ask for 48).
+     */
     fun iconCard(
         icon: Drawable, name: String, tag: String, width: Int, height: Int,
-        menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?, onClick: () -> Unit,
+        menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?,
+        iconSize: Int = if (height < dp(100)) dp(40) else dp(48),
+        onClick: () -> Unit,
     ): View {
-        val iconSize = if (height < dp(100)) dp(40) else dp(48)
         val face = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -156,15 +162,84 @@ class TileViews(private val activity: Activity) {
     fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
     /**
-     * A row of tiles that scrolls a little further than Android would, so the focused tile, grown
-     * and outlined, stays clear of the row's ends instead of being cut off there.
+     * A home-screen row of tiles that slides sideways only when told to ([reveal]), never by
+     * itself: Android's own scrolling (on focus, on a layout change) is switched off. So the row
+     * moves only as far as needed for the focused tile to show whole between the screen's
+     * [margin]s (home-screen spec, section 4), and the focused tile's name can be placed where the
+     * tile will end up before the slide has finished.
      */
     class Row(context: Context, private val margin: Int) : HorizontalScrollView(context) {
-        override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int =
-            super.computeScrollDeltaToGetChildRectOnScreen(Rect(rect).apply { inset(-margin, 0) })
+        /** Where the row is sliding to, or sits. */
+        var target = 0
+            private set
+        private var slide: ValueAnimator? = null
+        private var placed = false // laid out once, so scrolling means something
+
+        init {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+
+        override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
+
+        /**
+         * Where a rebuilt row starts (the old row's place, so a rebuild doesn't make it jump back
+         * to its start). Before its first layout a scroll would be lost, so it's applied then.
+         */
+        fun startAt(x: Int) {
+            target = x
+            if (placed) scrollTo(x, 0)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (!placed) {
+                placed = true
+                scrollTo(target, 0)
+                target = scrollX // as far as the row really goes
+            }
+        }
+
+        /** Where the row's scroll must be for [tile] (one of its tiles) to show whole. */
+        fun scrollFor(tile: View): Int {
+            val content = getChildAt(0) ?: return 0
+            val left = content.left + tile.left
+            val right = left + tile.width
+            val most = (content.width + paddingLeft + paddingRight - width).coerceAtLeast(0)
+            val least = right - (width - margin)
+            return target.coerceIn(least, (left - margin).coerceAtLeast(least)).coerceIn(0, most)
+        }
+
+        /** Where [tile] is on screen once the row has slid to it: its left and right, in px. */
+        fun placeOf(tile: View): Pair<Int, Int> {
+            val content = getChildAt(0) ?: return 0 to 0
+            val left = content.left + tile.left - scrollFor(tile)
+            return left to left + tile.width
+        }
+
+        /** Slides (or, with [animate] false, jumps) so [tile] shows whole. */
+        fun reveal(tile: View, animate: Boolean) = slideTo(scrollFor(tile), animate)
+
+        fun slideTo(x: Int, animate: Boolean) {
+            slide?.cancel()
+            target = x
+            if (!animate || scrollX == x) {
+                scrollTo(x, 0)
+                return
+            }
+            slide = ValueAnimator.ofInt(scrollX, x).apply {
+                duration = SLIDE_MS
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
+                start()
+            }
+        }
     }
 
-    /** The same for a page scrolling up and down (All apps). */
+    /**
+     * A page scrolling up and down (All apps) a little further than Android would, so the focused
+     * tile, grown and outlined, stays clear of the page's ends instead of being cut off there.
+     */
     class Page(context: Context, private val margin: Int) : ScrollView(context) {
         override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int =
             super.computeScrollDeltaToGetChildRectOnScreen(Rect(rect).apply { inset(0, -margin) })
@@ -173,6 +248,9 @@ class TileViews(private val activity: Activity) {
     companion object {
         private const val TAG = "Tiles"
         val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
-        val MOVING = Color.rgb(0xff, 0xc4, 0x00)
+        val MOVING = Color.rgb(0xff, 0xd4, 0x00)
+
+        /** How long the home screen's rows and page take to slide (spec section 4: about 200 ms). */
+        const val SLIDE_MS = 200L
     }
 }
