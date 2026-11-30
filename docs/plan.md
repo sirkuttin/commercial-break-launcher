@@ -6,6 +6,8 @@ Informal on purpose: a few milestones, done slowly and properly, one at a time. 
 
 A home screen for Android TV, Google TV and Fire TV whose standout feature is [Commercial Break²](https://github.com/sirkuttin/commercial-break-break): its ad-free services are the first thing you see, and getting them set up is effortless. The launcher and Commercial Break² stay **two separate apps**. Commercial Break² keeps its own releases; the launcher finds it, opens its services, and helps install and set it up.
 
+No ads on the home screen either: the stock launchers fill theirs with promoted films and apps (on the Shield: a rotating banner for Prime Video and Google TV films, "Featured by Google Play", a promoted app above the app list). This launcher never shows promoted content, only your services and apps.
+
 How we work: few features, each one solid on every kind of TV before the next. First a plain launcher that does the basics right, then the Commercial Break² integration and setup flows.
 
 ## Milestones
