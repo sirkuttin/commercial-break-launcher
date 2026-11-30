@@ -172,7 +172,8 @@ object Cb2Updates {
      * builds); returns whether there were any. All are optional; an empty value turns one off:
      * - `cb2_api`: another releases address (a test server's "latest" JSON).
      * - `cb2_version`: pretend the installed CB² is this version (e.g. 0.9.0, to be offered the
-     *   release that is installed; installing it replaces CB² with the same version, keeping its data).
+     *   release that is installed; installing it replaces CB² with the same version, keeping its
+     *   data). Turned off after an install or update.
      * - `cb2_missing` (true): pretend CB² isn't installed, so the Get Commercial Break² tile shows;
      *   installing then replaces the real one, keeping its data. Turned off after an install.
      * - `cb2_fail`: make the next GitHub request or download fail: `network` or `verify`.
@@ -206,9 +207,9 @@ object Cb2Updates {
     fun debugMissing(context: Context): Boolean =
         debuggable(context) && prefs(context).getString(DEBUG_MISSING, null) == "true"
 
-    /** Debug builds: an install replaced CB², so stop pretending it's missing. */
+    /** Debug builds: an install or update replaced CB², so stop pretending it's missing or another version. */
     fun debugInstalled(context: Context) {
-        prefs(context).edit().remove(DEBUG_MISSING).apply()
+        prefs(context).edit().remove(DEBUG_MISSING).remove(DEBUG_VERSION).apply()
     }
 
     /** Debug builds: true (once) if the next request should fail with [kind] (`network` or `verify`). */

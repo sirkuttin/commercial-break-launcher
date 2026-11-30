@@ -258,8 +258,8 @@ class Cb2Flows(
             }
             is Cb2Installer.Outcome.Done -> {
                 bar.hide(TROUBLE)
+                Cb2Updates.debugInstalled(activity)
                 if (install) {
-                    Cb2Updates.debugInstalled(activity)
                     refresh(null)
                     setupAfterInstall()
                 } else {
