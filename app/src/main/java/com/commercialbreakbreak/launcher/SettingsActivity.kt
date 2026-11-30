@@ -71,7 +71,8 @@ class SettingsActivity : Activity() {
             })
         }
 
-        val missing = Apps.servicesNotInFavorites(this, Apps.services(this))
+        // The services chosen in Commercial Break² (all of them, for a CB² from before the agreement).
+        val missing = Apps.servicesNotInFavorites(this, Apps.cb2(this).chosen)
         if (missing.isNotEmpty()) {
             list.addView(item("Commercial Break² services", "${missing.size} not in Favorites") { addServices(missing) })
         }
@@ -91,8 +92,10 @@ class SettingsActivity : Activity() {
             Apps.cb2Installed(this) -> item("Commercial Break² settings", "Needs Commercial Break² 0.9.1 or newer") {
                 Toast.makeText(this, "Update Commercial Break² to 0.9.1 or newer to open its settings from here", Toast.LENGTH_LONG).show()
             }.apply { alpha = 0.5f }
-            else -> item("Get Commercial Break²", Apps.CB2_RELEASES) {
-                Toast.makeText(this, "Install Commercial Break² from ${Apps.CB2_RELEASES}", Toast.LENGTH_LONG).show()
+            // The home screen installs it (home-screen spec 7.1): its Get Commercial Break² tile shows the download.
+            else -> item("Get Commercial Break²", "Ad-free streaming. Downloads and installs it from GitHub") {
+                startActivity(Intent(this, HomeActivity::class.java).setAction(Cb2Flows.ACTION_GET_CB2))
+                finish()
             }
         }
         list.addView(cb2Item)

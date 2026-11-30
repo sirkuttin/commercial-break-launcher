@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -51,27 +52,130 @@ object Apps {
     const val CB2 = "com.commercialbreakbreak.app"
     const val CB2_RELEASES = "github.com/sirkuttin/commercial-break-break/releases"
     private const val CB2_SETTINGS = "com.commercialbreakbreak.app.action.SETTINGS"
+    private const val CB2_SETUP = "com.commercialbreakbreak.app.action.SETUP"
+    /** CB²'s application meta-data: the agreement's number (docs/cb2-contract.md). */
+    private const val CONTRACT = "com.commercialbreakbreak.contract"
+    /** CB²'s services list (docs/cb2-contract.md, section 3); CB² notifies it when the choice changes. */
+    val SERVICES: Uri = Uri.parse("content://com.commercialbreakbreak.app.launcher/services")
 
     /**
-     * Commercial Break²'s TV services, in its own order (Tubi, YouTube, Pluto TV, Paramount+): its
-     * exported activities marked with a "service" meta-data (one per service, see CB²'s
-     * AndroidManifest.xml) that have a TV banner. The phone-only ones (SoundCloud, X, ...) are
-     * marked the same way but have no banner. A TV service CB² adds later shows up here without a
-     * launcher update. Empty if CB² isn't installed.
+     * What the launcher knows of Commercial Break² (docs/cb2-contract.md).
+     * - [installed]: CB² is on the TV (a debug build can pretend it isn't, see [Cb2Updates.debugExtras]).
+     * - [version]: its versionName (a debug build can pretend another).
+     * - [contract]: the agreement's number from its meta-data, 0 for a CB² from before it.
+     * - [services]: every TV service, in CB²'s order (Tubi, YouTube, Pluto TV, Paramount+).
+     * - [chosen]: the ones the user chose in CB² (with no agreement, all of them).
+     * - [setUp]: CB²'s first-time service choice is done (with no agreement, taken as done).
+     * - [debuggable]: a developer's build, not a release (the update bar leaves it alone).
      */
-    fun services(context: Context): List<Tile> {
+    class Cb2(
+        val installed: Boolean,
+        val version: String?,
+        val contract: Int,
+        val services: List<Tile>,
+        val chosen: List<Tile>,
+        val setUp: Boolean,
+        val debuggable: Boolean,
+    ) {
+        /** Has the agreement (contract 1 or later): the services list, the user's choice and SETUP. */
+        val agreed: Boolean get() = contract >= 1
+    }
+
+    /**
+     * Commercial Break²'s state. With the agreement (meta-data `com.commercialbreakbreak.contract`
+     * ≥ 1) the services and the user's choice come from its services list (a content provider,
+     * [SERVICES]); without it, or if the list can't be read, the guess: its exported activities
+     * marked with a "service" meta-data that have a TV banner (with the agreement, the "tv" mark
+     * instead of the banner), every one counted as chosen. A TV service CB² adds later shows up
+     * without a launcher update. Reads CB²'s provider: a quick call to another app.
+     */
+    fun cb2(context: Context): Cb2 {
         val pm = context.packageManager
         val info = try {
+            if (Cb2Updates.debugMissing(context)) throw PackageManager.NameNotFoundException()
             pm.getPackageInfo(CB2, PackageManager.GET_ACTIVITIES or PackageManager.GET_META_DATA)
         } catch (e: PackageManager.NameNotFoundException) {
-            return emptyList()
+            return Cb2(false, null, 0, emptyList(), emptyList(), setUp = true, debuggable = false)
         }
-        return info.activities.orEmpty()
-            .filter { it.exported && it.enabled && it.banner != 0 && it.metaData?.getString("service") != null }
-            .map { activity ->
-                val component = ComponentName(activity.packageName, activity.name)
-                tile(pm, activity, Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), tv = true, service = true)
+        val app = info.applicationInfo
+        val contract = app?.metaData?.getInt(CONTRACT, 0) ?: 0
+        val version = Cb2Updates.debugVersion(context) ?: info.versionName
+        val debuggable = app != null && app.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (contract >= 1) {
+            val listed = listed(context, pm)
+            if (listed != null) {
+                return Cb2(true, version, contract, listed.services, listed.chosen, listed.setUp, debuggable)
             }
+            Log.w(TAG, "Commercial Break² has contract $contract but its services list can't be read: guessing")
+        }
+        val guessed = info.activities.orEmpty()
+            .filter { it.exported && it.enabled && it.metaData?.getString("service") != null }
+            .filter { if (contract >= 1) it.metaData?.getBoolean("tv", false) == true || it.banner != 0 else it.banner != 0 }
+            .map { serviceTile(pm, it) }
+        return Cb2(true, version, contract, guessed, guessed, setUp = true, debuggable = debuggable)
+    }
+
+    /** Commercial Break²'s TV services, in its own order; empty if it isn't installed (see [cb2]). */
+    fun services(context: Context): List<Tile> = cb2(context).services
+
+    private class Listed(val services: List<Tile>, val chosen: List<Tile>, val setUp: Boolean)
+
+    /**
+     * CB²'s services list (docs/cb2-contract.md, section 3): one row per TV service, in its order,
+     * with the columns component, chosen and set_up. Null if it can't be read.
+     */
+    private fun listed(context: Context, pm: PackageManager): Listed? {
+        val cursor = try {
+            context.contentResolver.query(SERVICES, null, null, null, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "Can't read Commercial Break²'s services list", e)
+            null
+        } ?: return null
+        cursor.use {
+            val component = it.getColumnIndex("component")
+            val chosen = it.getColumnIndex("chosen")
+            val setUp = it.getColumnIndex("set_up")
+            if (component < 0 || chosen < 0) return null
+            val services = mutableListOf<Tile>()
+            val picked = mutableListOf<Tile>()
+            var done = true
+            while (it.moveToNext()) {
+                val name = ComponentName.unflattenFromString(it.getString(component) ?: continue) ?: continue
+                if (name.packageName != CB2) continue
+                val activity = try {
+                    pm.getActivityInfo(name, PackageManager.GET_META_DATA)
+                } catch (e: PackageManager.NameNotFoundException) {
+                    continue
+                }
+                val tile = serviceTile(pm, activity)
+                services += tile
+                if (it.getInt(chosen) == 1) picked += tile
+                if (setUp >= 0 && it.getInt(setUp) != 1) done = false
+            }
+            return Listed(services, picked, done)
+        }
+    }
+
+    private fun serviceTile(pm: PackageManager, activity: ActivityInfo): Tile {
+        val component = ComponentName(activity.packageName, activity.name)
+        return tile(pm, activity, Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), tv = true, service = true)
+    }
+
+    /**
+     * Commercial Break²'s setup (docs/cb2-contract.md, section 4): its welcome and "Which services
+     * do you use?" steps, then back with RESULT_OK (or RESULT_CANCELED on Back). Started with
+     * startActivityForResult. Null if this CB² has none (before the agreement) or is missing.
+     */
+    fun cb2Setup(context: Context): Intent? {
+        val intent = Intent(CB2_SETUP).setPackage(CB2)
+        return intent.takeIf { context.packageManager.resolveActivity(it, 0) != null }
+    }
+
+    /** Commercial Break²'s own start screen (its picker), for a CB² without [cb2Setup]. Null if missing. */
+    fun cb2Picker(context: Context): Intent? {
+        val pm = context.packageManager
+        return (pm.getLeanbackLaunchIntentForPackage(CB2) ?: pm.getLaunchIntentForPackage(CB2))
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /**
@@ -113,8 +217,12 @@ object Apps {
         return intent.takeIf { context.packageManager.resolveActivity(it, 0) != null }
     }
 
-    /** Commercial Break² is installed (any version). */
-    fun cb2Installed(context: Context): Boolean = try {
+    /**
+     * Commercial Break² is installed (any version). A debug build may pretend it isn't (see
+     * [Cb2Updates.debugExtras]), unless [real].
+     */
+    fun cb2Installed(context: Context, real: Boolean = false): Boolean = try {
+        if (!real && Cb2Updates.debugMissing(context)) throw PackageManager.NameNotFoundException()
         context.packageManager.getPackageInfo(CB2, 0)
         true
     } catch (e: PackageManager.NameNotFoundException) {
@@ -149,7 +257,9 @@ object Apps {
      * spec 5.3): the first time, all of them at the front in CB²'s order (before any existing
      * favorites); a service CB² adds later, at the end. A service once seen is never added again
      * by itself, so one the user removed stays removed (Settings can add it back, see
-     * [servicesNotInFavorites]). Returns whether favorites changed.
+     * [servicesNotInFavorites]). With the agreement, [services] are only the ones the user chose
+     * in CB² ([Cb2.chosen], once it's set up): the others aren't marked seen, so choosing one later
+     * adds it. Returns whether favorites changed.
      */
     fun addNewServices(context: Context, services: List<Tile>): Boolean {
         val seen = prefs(context).getStringSet(SEEN_SERVICES, null).orEmpty()

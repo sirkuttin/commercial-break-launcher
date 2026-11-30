@@ -6,6 +6,8 @@
          Commercial Break², whose services have no launcher entry of their own (see Apps.kt). -->
     <queries>
         <package android:name="com.commercialbreakbreak.app" />
+        <!-- Commercial Break²'s services list and the user's choice (docs/cb2-contract.md, section 3). -->
+        <provider android:authorities="com.commercialbreakbreak.app.launcher" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -50,6 +52,10 @@
 
     <!-- The app menu's Uninstall (Android 9+ asks for this before showing the uninstall prompt). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Installing and updating Commercial Break² from its GitHub releases (Cb2Installer.kt): the
+         download, and handing it to Android's installer (the user allows "install unknown apps"). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- The top bar's network symbol. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The top bar's notifications count, from the TV's notifications provider; Android TV may
@@ -105,6 +111,11 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
             android:screenOrientation="landscape"
             android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- Android's installer's answers while installing Commercial Break² (Cb2Installer.kt). -->
+        <receiver
+            android:name=".Cb2Installer$StatusReceiver"
             android:exported="false" />
 
         <!-- Now playing: Android shows a launcher other apps' media sessions only while it has a
