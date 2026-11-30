@@ -32,6 +32,9 @@ class Tile(
 
     /** What favorites and focus remember a tile by. */
     val key: String get() = component.flattenToString()
+
+    /** Came with the TV (part of the system image, updated or not): All apps' "Came with the TV". */
+    val system: Boolean get() = !removable
 }
 
 /**
@@ -121,9 +124,47 @@ object Apps {
         prefs(context).edit().putStringSet(HIDDEN, now).apply()
     }
 
+    /**
+     * The Apps row's order (home-screen spec 5.5): TV apps the user installed, then TV apps that
+     * came with the TV, then games, then phone apps; A to Z within each.
+     */
+    fun appsRowOrder(apps: List<Tile>): List<Tile> =
+        apps.sortedWith(compareBy<Tile>({ group(it) }, { it.label.lowercase() }))
+
+    private fun group(tile: Tile) = when {
+        !tile.tv -> 3
+        tile.game -> 2
+        tile.system -> 1
+        else -> 0
+    }
+
+    /**
+     * Adds Commercial Break²'s services the launcher hasn't seen before to favorites (home-screen
+     * spec 5.3): the first time, all of them at the front in CB²'s order (before any existing
+     * favorites); a service CB² adds later, at the end. A service once seen is never added again
+     * by itself, so one the user removed stays removed (Settings can add it back, see
+     * [servicesNotInFavorites]). Returns whether favorites changed.
+     */
+    fun addNewServices(context: Context, services: List<Tile>): Boolean {
+        val seen = prefs(context).getStringSet(SEEN_SERVICES, null).orEmpty()
+        val fresh = services.map { it.key }.filter { it !in seen }
+        if (fresh.isEmpty()) return false
+        val favorites = favorites(context)
+        val adding = fresh.filter { it !in favorites }
+        saveFavorites(context, if (seen.isEmpty()) adding + favorites else favorites + adding)
+        prefs(context).edit().putStringSet(SEEN_SERVICES, seen + fresh).apply()
+        return adding.isNotEmpty()
+    }
+
+    /** Commercial Break²'s services that aren't favorites (Settings offers to add them back). */
+    fun servicesNotInFavorites(context: Context, services: List<Tile>): List<Tile> {
+        val favorites = favorites(context)
+        return services.filter { it.key !in favorites }
+    }
+
     /** The favorites' keys ([Tile.key]), in the user's order. */
     fun favorites(context: Context): List<String> =
-        prefs(context).getString(FAVOURITES, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        prefs(context).getString(FAVORITES, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
     fun setFavorite(context: Context, key: String, favorite: Boolean) {
         val now = favorites(context).filter { it != key } + listOfNotNull(key.takeIf { favorite })
@@ -142,10 +183,11 @@ object Apps {
     }
 
     private fun saveFavorites(context: Context, keys: List<String>) =
-        prefs(context).edit().putString(FAVOURITES, keys.joinToString("\n")).apply()
+        prefs(context).edit().putString(FAVORITES, keys.joinToString("\n")).apply()
 
     private const val HIDDEN = "hidden"
-    private const val FAVOURITES = "favorites"
+    private const val FAVORITES = "favorites"
+    private const val SEEN_SERVICES = "seenServices"
 
     private fun prefs(context: Context) = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 

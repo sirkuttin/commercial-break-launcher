@@ -11,32 +11,14 @@ Each card: **what you'd see**, **why**, **cost** (size of the job and its risks)
 
 ## Up next
 
-### Clock and Wi-Fi next to the gear
-*Milestone 1. From Projectivy.* **What you'd see:** the time, and a Wi-Fi (or Ethernet) symbol, in the top right corner next to the gear, as Projectivy shows them. A crossed-out symbol when the TV is offline. **Why:** the stock home screens show the time; without it you'd lose it, and "no network" is the first thing to know when a service won't load. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+### Home screen layout D
+*Milestone 1. Designed and approved in the designer's prototype (2026-11-30); full detail in [the home-screen spec](design/home-screen-spec.md).* **What you'd see:** rows lower on the screen; the Commercial Break² row gone, its services added to Favorites by themselves (first start: at the front; a new service later: at the end; one you removed stays removed, and Settings can add it back); the Apps row in a fixed order (your apps, then the TV's own apps, then games, then phone apps, then an All apps tile); the page scrolling so the focused row sits a little below the top; Home, Back and waking up go to the first favorite; the menu as a side panel; "Hide from home screen", with hidden apps still in All apps (dimmed, "Show on home screen"); All apps splitting off "Came with the TV". **Why:** the owner's verdict on the design. **Cost:** medium. **Verdict:** yes (2026-11-30): "design d is great", "get rid of the commercial break row and just auto add them to favorites", "option A is nice", "rows lower please", "i like the menu options and everything else".
 
-### The focused tile's name under its row
-*Milestone 1. From Projectivy.* **What you'd see:** the name of the focused tile ("YouTube CB²", "GeForce NOW") in large text under its row. Banners without text (or with a logo only) become clear. **Why:** many banners are just a logo; Projectivy does this and it reads well from the sofa. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+### TV shortcuts
+*Milestone 1. Spec section 5.7.* **What you'd see:** the last row: Sleep now, Wi-Fi, Bluetooth, Picture, Sound, All TV settings (each only if the TV has that screen). Sleep now opens the TV's Settings panel with Sleep now first, until a one-press sleep is possible. **Why:** quick ways into the settings people use most. **Cost:** small. **Verdict:** yes (2026-11-30): "tv shortcuts are nice".
 
-### Favorites row and an All apps grid
-*Milestone 1. From your Projectivy setup and the Shield's stock launcher (both seen 2026-11-29).* **What you'd see:** the top row is your Commercial Break² services first, then any apps you add (hold Select on an app: "Add to favorites"), like Pandora in your Projectivy Favorites. Below it, instead of one long row of every app, an "All apps" tile opens a grid of everything installed, six across, with games in their own section, as the stock launcher's Apps tab does. Favorites can be moved (hold Select: "Move", arrows, Select to drop), as on the stock launcher. **Why:** your own setups put CB² and Pandora together, so the top row is really "what I watch"; and with 30+ apps one long row is many presses to scroll, while a grid is quick. **Cost:** medium (a remembered list and order, the grid screen, Move). **Recommendation:** yes. Open question: does the top row stay titled "Commercial Break²" with other apps in it? I'd call it "Favorites" with the CB² services always first. **Verdict:** yes (2026-11-29). Owner's change: the Commercial Break² services keep their own row; a Favorites row goes above it, and any app can be added to it, CB² services included. The top of the home screen is then Favorites, then Commercial Break², and All apps opens the grid.
-
-### Phone-only apps in their own section
-*Milestone 1. From Projectivy.* **What you'd see:** apps that only have a phone-style entry (no TV banner; Brave, Files on the Shield) get their own section of smaller square icons ("Phone apps") at the end of All apps, instead of grey cards among the TV apps. (The stock launcher doesn't show them at all.) **Why:** they have no TV banner, so they're drawn as an icon on a grey card, which makes the Apps row look patchy; they're also often awkward with a remote. Fire TV has many of these. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
-
-### Hidden apps in Settings instead of a tile
-*Milestone 1.* **What you'd see:** the "Hidden apps" tile leaves the end of the Apps row; hidden apps are listed under the gear's Settings instead ("Hidden apps", with Open and Show in Apps as now). **Why:** the Settings screen has no launcher settings of its own yet, and hidden apps are a setting more than a destination; the row stays only apps. **Cost:** tiny. **Recommendation:** yes, but it's a matter of taste: the tile is easier to find, Settings is tidier. **Verdict:** yes (2026-11-29).
-
-### Notifications: a bubble next to the gear
-*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a small number next to the gear when the TV has notifications (2 on the Shield today: "New features available now" and "USB debugging connected"); selecting it opens the TV's own notifications panel, the same one the stock launcher opens. **Why:** without the stock home screen there'd be no way to see them. **Cost:** small if Android TV lets another app open that panel (it belongs to Google's recommendations app, not the launcher) and read the count; medium to large otherwise (a permission you'd switch on and our own panel). Fire TV and Google TV do it differently. **Recommendation:** yes, but first a quick check whether the system panel can be opened; if it can't, later. **Verdict:** yes (2026-11-29).
-
-### Search button
-*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a Search (microphone) button at the top, as the stock launcher has at its top left, opening the TV's own search and Google Assistant. **Why:** remotes without a mic button would otherwise have no way to search; the stock launcher's Search goes with it. **Cost:** small; opened differently on Google TV and Fire TV. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
-
-### The launcher's own banner and icon
-*Milestone 1.* **What you'd see:** its own tile picture in the TV's app list and in Settings, instead of Commercial Break²'s placeholder. **Why:** two apps with the same picture is confusing, especially in the "choose a home app" dialog; on the Shield's stock launcher it already shows as a second "Commercial Break²" tile next to CB²'s own. **Cost:** small; drawn with a script like CB²'s `tools/icon.ps1`. **Recommendation:** yes, but you choose the look (I'd suggest CB²'s style with a "Launcher" or house mark). **Verdict:** yes (2026-11-29).
-
-### Hold Back for the Settings panel (Sleep in one press)
-*Milestone 1. The owner's favorite thing about the stock launcher (seen 2026-11-29).* **What you'd see:** holding Back on the home screen opens the TV's Settings side panel, whose first item is "Sleep now", so hold Back then Select puts the TV to sleep. On the Shield that panel is the system's own (`com.android.tv.settings` MainSettings, opened by `Settings.ACTION_SETTINGS`), not the stock launcher's, so it's the same panel. **Why:** the quickest way to turn the TV off from the sofa. **Cost:** tiny on the home screen (the launcher already takes Back there). Inside other apps it needs the accessibility permission of "Home button on Google TV and Fire TV", so it would come with that card. Fire TV's settings screen is different; checked when there's a Fire TV. **Recommendation:** yes, the home-screen part now. **Verdict:** yes (2026-11-29): "that's what I want on the long press".
+### Now playing
+*Milestone 1. Spec section 5.2.* **What you'd see:** while music or a video plays in the background, a "Now playing" card at the top (picture, title, app) with Pause/Play and Next. It needs a one-time "notification access" switch; Settings offers it ("Show what's playing"), or explains the command for TVs that hide the switch. **Why:** control what's playing without opening the app. **Cost:** small to medium. **Verdict:** yes (2026-11-30): "now playing is sweet".
 
 ### A written agreement between the two apps
 *Milestone 2.* **What you'd see:** nothing new by itself. Behind it, the Commercial Break² row shows exactly the services you chose in Commercial Break² (not all four), new TV services appear without a launcher update, and a too-old Commercial Break² is recognised. **Why:** today the launcher guesses (any CB² screen with a "service" label and a TV picture counts as a TV service) and can't see your choice at all, because CB² keeps it private; the guess breaks quietly if CB² changes. **Cost:** small to medium, in both projects. CB² adds a plain "tv" mark on each TV service, an agreement number, a small read-only list of your chosen services the launcher can ask for (and be told when it changes), and the setup way in from the card below. Both projects' notes describe it. Old CB² versions fall back to today's guess. **Recommendation:** yes, first: the other cards build on it. **Verdict:** yes (2026-11-30): "the CB² flow sounds good".
@@ -55,6 +37,9 @@ Each card: **what you'd see**, **why**, **cost** (size of the job and its risks)
 
 ## Proposed
 
+### Continue watching from Commercial Break²
+*Milestone 2, after "A written agreement between the two apps". Spec section 5.4.* **What you'd see:** a row of what you were watching in Commercial Break²'s services, newest first, with time left and a progress bar; Select resumes where you left off. **Why:** the stock launchers' best feature, without the ads; Android doesn't let a launcher read other apps' lists, so only Commercial Break²'s. **Cost:** medium, in both projects (CB² has to share the list). **Recommendation:** yes, once the agreement exists; designed and liked in the prototype.
+
 ### Home button on Google TV and Fire TV
 *Milestone 1.* **What you'd see:** pressing Home on a Google TV or Fire TV lands on this launcher instead of Google's or Amazon's home screen. A one-time setup screen in the launcher walks you through turning on its "Home button" permission (an Android accessibility service). **Why:** neither system lets you choose a different home screen (only Android TV, like the Shield, does), so without this the launcher is just another app there. This is what makes it a launcher on most TVs. **Cost:** medium to large, the hardest item in milestone 1. It works the way Projectivy does: it notices the stock home screen appearing and replaces it, so the stock home screen may flash briefly. Risks, from Projectivy's experience (reviewed 2026-11-29): a Google TV update in March 2026 stopped Projectivy's Home takeover on some devices (switching its accessibility permission off and on fixed many, not all); the fallback people use is turning off Google's launcher over ADB. Amazon blocks replacing the Fire TV home screen; the usual way there is a remote button mapped to the launcher (Button Mapper and the like), so on Fire TV this may end up as a setup guide rather than a feature. Also wanted: start the launcher when the TV turns on (Projectivy's "Boot on Power"). **Needs a Google TV and a Fire TV to test on.** **Recommendation:** yes, after the items above, built so it can be switched off and the setup screen explains the fallbacks; I'll ask you to set up the test devices when we get here.
 
@@ -65,6 +50,16 @@ Each card: **what you'd see**, **why**, **cost** (size of the job and its risks)
 *Later. From Projectivy.* **What you'd see:** on TVs with HDMI inputs (Google TV and Fire TV televisions, not the Shield or the onn), tiles for each input ("PlayStation", "Cable box") that switch to it in one press. **Why:** reviewers single this out in Projectivy; on a TV set it replaces digging through the input menu. **Cost:** medium, and only testable on an actual TV set. **Recommendation:** later, and only if you have such a TV to test on.
 
 ## Done
+
+### Milestone 1, second batch (2026-11-30, commit `b5000c3`)
+Tested on the Shield. Partly superseded by "Home screen layout D" (the Commercial Break² row, the old Apps row order).
+- **Top bar:** Search, All apps, notifications (the TV's own panel; no count, Android keeps it to system apps), network, gear, clock; Left/Right never jump out of it.
+- **Focused tile's name** under its row.
+- **Favorites** (any app, CB² services too; Move with a yellow outline), the **Apps** row, and **All apps** (grid with Apps, Games, Phone apps).
+- **Hidden apps** in Settings; **Settings** as a panel on the right.
+- **Hold Back** opens the TV's Settings panel (Sleep now first).
+- **The launcher's own banner** (house, "Launcher", CB² mark; `tools/banner.ps1`).
+- **Commercial Break² settings** from the gear, through CB²'s public settings entry (CB² 0.9.1+; greyed on older).
 
 ### Milestone 1 basics (2026-11-29, commit "Milestone 1 basics: gear and Settings, app menu, focus rules, tiles never cut off")
 Tested on the Shield, at 1080p and at 720p.
