@@ -66,18 +66,6 @@ class TileViews(private val activity: Activity) {
         return frame(face, tag, width, height, menu, focused, onClick)
     }
 
-    /** A card of text lines, the first larger (e.g. "Get Commercial Break²" and where from). */
-    fun textCard(lines: List<String>, tag: String, width: Int, focused: ((Boolean) -> Unit)?, onClick: () -> Unit): View {
-        val face = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            lines.forEachIndexed { i, line ->
-                addView(label(line).apply { if (i == 0) textSize = 16f else { textSize = 11f; alpha = 0.7f } })
-            }
-        }
-        return frame(face, tag, width, width * 9 / 16, null, focused, onClick)
-    }
-
     fun label(text: String) = TextView(activity).apply {
         this.text = text
         setTextColor(Color.WHITE)

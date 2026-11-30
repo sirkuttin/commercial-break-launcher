@@ -36,20 +36,25 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
 
     /**
      * Shows the panel: [picture] (a tile's banner, or its icon when [banner] is false) and
-     * [title] at the top, then [items], the focus on the first. [onBack] runs when Back closes
-     * it (not when an item does).
+     * [title] at the top, then [text] (an explanation, if any; it may have bold parts) and
+     * [code] (a command to type on a computer, in a dark box), then [items], the focus on the
+     * first. [onBack] runs when Back closes it (not when an item does).
      */
-    fun show(title: String, picture: Drawable?, banner: Boolean, items: List<Item>, onBack: (() -> Unit)? = null) {
+    fun show(
+        title: String, picture: Drawable?, banner: Boolean, items: List<Item>, onBack: (() -> Unit)? = null,
+        text: CharSequence? = null, code: String? = null,
+    ) {
         val dialog = PanelDialog(activity)
         val list = column(activity)
         if (picture != null) list.addView(picture(picture, banner))
         list.addView(TextView(activity).apply {
-            text = title
+            this.text = title
             setTextColor(Color.WHITE)
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(activity, 4), 0, 0, dp(activity, 24))
         })
+        if (text != null || code != null) list.addView(explanation(text, code))
         val rows = items.map { item ->
             item(activity, item.title, item.description) {
                 dialog.dismiss()
@@ -67,6 +72,31 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
         if (onBack != null) dialog.setOnCancelListener { onBack() }
         dialog.setOnShowListener { rows.firstOrNull()?.requestFocus() }
         dialog.show()
+    }
+
+    /** The panel's explanation under its title, and the command box (spec 7.6 step 3). */
+    private fun explanation(text: CharSequence?, code: String?): View = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(activity, 4), 0, 0, dp(activity, 20))
+        if (text != null) {
+            addView(TextView(activity).apply {
+                this.text = text
+                setTextColor(EXPLANATION)
+                textSize = 15f
+                setLineSpacing(0f, 1.3f)
+            })
+        }
+        if (code != null) {
+            addView(TextView(activity).apply {
+                this.text = code
+                setTextColor(CODE)
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+                setPadding(dp(activity, 8), dp(activity, 7), dp(activity, 8), dp(activity, 7))
+                background = GradientDrawable().apply { setColor(CODE_BOX); cornerRadius = dp(activity, 5).toFloat() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { if (text != null) topMargin = dp(activity, 10) })
+        }
     }
 
     /** The tile's banner on a card, or its icon. */
@@ -107,6 +137,10 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
     }
 
     companion object {
+        private val EXPLANATION = Color.rgb(0xcf, 0xcf, 0xd4)
+        private val CODE = Color.rgb(0xff, 0xd5, 0x4a)
+        private val CODE_BOX = Color.rgb(0x11, 0x11, 0x11)
+
         /** The panel's list: a column with the panel's padding. */
         fun column(context: Context) = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

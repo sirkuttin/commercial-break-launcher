@@ -7,6 +7,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.util.Log
 import android.view.View
 import android.widget.LinearLayout
@@ -16,15 +19,16 @@ import android.widget.Toast
 /**
  * Settings, opened by the gear on the home screen: a panel down the right side over the dimmed
  * home screen (like the TV's own Settings panel), one place for every setting on the TV
- * (home-screen spec 5.11). The launcher's own come first, each only while it applies (Commercial
- * Break² services not in Favorites, Hidden apps), then the ways into Commercial Break²'s settings
- * and the TV's, then the launcher's version.
+ * (home-screen spec 5.11). The launcher's own come first, each only while it applies (Show what's
+ * playing, Commercial Break² services not in Favorites, Hidden apps), then the ways into
+ * Commercial Break²'s settings and the TV's, then the launcher's version.
  */
 class SettingsActivity : Activity() {
 
     private lateinit var list: LinearLayout
     private lateinit var views: TileViews
     private lateinit var menu: AppMenu
+    private var askedForAccess = false // Show what's playing opened the TV's Notification access
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,9 +40,16 @@ class SettingsActivity : Activity() {
         setContentView(SidePanel.screen(this, list, dim = true))
     }
 
-    /** Built on every start: Commercial Break² may have been installed or removed meanwhile. */
+    /**
+     * Built on every start: Commercial Break² may have been installed or removed meanwhile, or
+     * Notification access switched on (then Show what's playing says so, and leaves the list).
+     */
     override fun onStart() {
         super.onStart()
+        if (askedForAccess && NowPlaying.hasAccess(this)) {
+            Toast.makeText(this, "Now playing is on. It shows whenever something plays.", Toast.LENGTH_LONG).show()
+        }
+        askedForAccess = false
         build()
     }
 
@@ -52,23 +63,17 @@ class SettingsActivity : Activity() {
             setPadding(dp(4), 0, 0, dp(24))
         })
 
+        // Show what's playing (home-screen spec 5.2 and 7.6), first: while the launcher has no
+        // notification access, without which the Now playing row never shows.
+        if (!NowPlaying.hasAccess(this)) {
+            list.addView(item("Show what's playing", "Lets the home screen show music and videos playing in the background") {
+                showWhatsPlaying()
+            })
+        }
+
         val missing = Apps.servicesNotInFavorites(this, Apps.services(this))
         if (missing.isNotEmpty()) {
             list.addView(item("Commercial Break² services", "${missing.size} not in Favorites") { addServices(missing) })
-        }
-
-        // Show what's playing (home-screen spec 5.2): while the launcher has no notification
-        // access, without which the Now playing row never shows. Some TVs hide the switch; then
-        // the item says how to turn it on from a computer instead.
-        if (!NowPlaying.hasAccess(this)) {
-            val access = NowPlaying.accessIntent(this)
-            list.addView(if (access != null) {
-                item("Show what's playing", "Lets the home screen show music and videos playing in the background") {
-                    launch(access, "notification access")
-                }
-            } else {
-                item("Show what's playing", "This TV hides that switch. It can be turned on from a computer: ${NowPlaying.ADB_COMMAND}") {}
-            })
         }
 
         val hidden = Apps.hidden(this)
@@ -117,6 +122,33 @@ class SettingsActivity : Activity() {
                 build()
             }
         })
+    }
+
+    /**
+     * Show what's playing's panel (spec 7.6): what the switch is for and which one to turn on, then
+     * Open the setting or Not now. Some TVs hide the Notification access screen; then the panel
+     * gives the command that turns it on from a computer, and OK.
+     */
+    private fun showWhatsPlaying() {
+        val access = NowPlaying.accessIntent(this)
+        val panel = SidePanel(this, dim = false)
+        if (access != null) {
+            val text = SpannableStringBuilder("To show the music or video playing in the background, the TV needs to let the launcher " +
+                "see which app is playing. Next: in the list that opens, switch on ")
+            text.append(getString(R.string.app_name), StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.append(", then press Back.")
+            panel.show("Show what's playing", null, false, listOf(
+                SidePanel.Item("Open the setting") {
+                    askedForAccess = true
+                    launch(access, "notification access")
+                },
+                SidePanel.Item("Not now") {},
+            ), text = text)
+        } else {
+            panel.show("Show what's playing", null, false, listOf(SidePanel.Item("OK") {}),
+                text = "This TV hides the switch that allows it. It can be turned on once from a computer, with this command:",
+                code = NowPlaying.ADB_COMMAND)
+        }
     }
 
     /** A focusable line with a title and a smaller description under it. */

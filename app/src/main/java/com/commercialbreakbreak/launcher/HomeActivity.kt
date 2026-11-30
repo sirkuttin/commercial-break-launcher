@@ -31,29 +31,37 @@ import kotlin.math.abs
  *
  * Moving around is done here rather than by Android's focus search, which picks oddly between rows
  * of different tile sizes: Left and Right stay in the row and stop at its ends; Up and Down go to
- * the tile in the next row whose centre is nearest, and from the first row up to the top bar. Rows
+ * the tile in the next row whose centre is nearest, and from the first row up to the message bar's
+ * buttons ([MessageBar], while it shows some) and on to the top bar; Down goes back the same way. Rows
  * slide sideways only as far as the focused tile needs; the page stays at the top while the
  * focused row fits, otherwise it puts the row's tiles 246 dp down (spec section 4).
  *
  * Where the focus lands: back from an app, on the tile that opened it (it never moved); Home
  * while the home screen shows, the first time it shows after the screen went off, and Back, on
- * the first favorite (or the first app when there are none), the page at the top. When a tile
- * goes, the focus takes the one that took its place (or the one before); when its whole row goes,
- * the same place in the row below. Holding Back opens the TV's Settings panel (on the Shield its
+ * the first tile of the first row under Now playing (the first favorite; with no favorites, the
+ * first app), the page at the top. It never lands on the message bar or Now playing by itself
+ * (spec 4 and 7.7). When a tile goes, the focus takes the one that took its place (or the one
+ * before); when its whole row goes, the same place in the row below. Holding Back opens the TV's Settings panel (on the Shield its
  * first item is "Sleep now").
+ *
+ * Favorites also holds the two tiles of [Cb2Tiles]: Get Commercial Break² while it isn't
+ * installed, and, greyed, any favorite service Commercial Break² no longer has (spec 5.3). While
+ * the TV has no internet, the message bar says so (spec 7.5).
  */
 class HomeActivity : Activity() {
 
     private lateinit var views: TileViews
     private lateinit var menu: AppMenu
     private lateinit var topBar: TopBar
+    private lateinit var messageBar: MessageBar
+    private lateinit var cb2Tiles: Cb2Tiles
     private lateinit var content: LinearLayout
     private lateinit var page: HomePage
     private lateinit var topRows: List<HomeRow>
     private lateinit var bottomRows: List<HomeRow>
     private var lines: List<HomeLine> = emptyList() // the rows on screen, top to bottom
     private var shown: List<String>? = null // the tiles on screen, to rebuild only on a change
-    private var firstTile: View? = null // the first favorite (or app), where Home and Back go
+    private var firstTile: View? = null // the first tile under Now playing, where Home and Back go
     private var slept = false // the screen went off since the home screen last showed
     private var backDown = false // Back was pressed here (not in the app that just closed)
     private var backHeld = false // Back is held and the Settings panel opened
@@ -75,11 +83,21 @@ class HomeActivity : Activity() {
         views = TileViews(this)
         menu = AppMenu(this, views) { focus -> refresh(force = true, focus = focus) }
         topBar = TopBar(this, views)
+        messageBar = MessageBar(this, views)
+        cb2Tiles = Cb2Tiles(this, views)
+        // The bar's buttons are going while focused: the focus goes down to the first row.
+        messageBar.focusLeaving = {
+            val from = currentFocus
+            val to = lines.firstOrNull()?.tiles.orEmpty().let { if (from != null) nearest(it, from) else it.firstOrNull() }
+            if (to != null) to.requestFocus() else focusFirst()
+        }
+        topBar.online = { online -> showOnline(online) }
         topRows = HomeRows.top(this)
         bottomRows = HomeRows.bottom(this)
         (topRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
 
-        // The top bar scrolls away with the page; the first row title is 145 dp down.
+        // The top bar scrolls away with the page; the first row title is 145 dp down. The message
+        // bar shares that space, so showing or hiding it never moves the rows.
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
@@ -89,6 +107,7 @@ class HomeActivity : Activity() {
                 clipChildren = false
                 addView(topBar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+                addView(messageBar.view, MessageBar.place(views))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.FIRST_TITLE)))
         }
         page = HomePage(this).apply { addView(content) }
@@ -160,9 +179,9 @@ class HomeActivity : Activity() {
 
     /**
      * The D-pad moves the focus as described above. Back: while a favorite is being moved, ends
-     * the move; held, opens the TV's Settings panel; pressed, goes to the first favorite (if the
-     * focus isn't there already). While moving, Left and Right move the favorite and Select ends
-     * the move.
+     * the move; held, opens the TV's Settings panel; pressed, goes to the first tile under Now
+     * playing (if the focus isn't there already). While moving, Left and Right move the favorite
+     * and Select ends the move.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val moving = views.moving
@@ -204,29 +223,38 @@ class HomeActivity : Activity() {
 
     /**
      * Moves the focus for an arrow key; false leaves it to Android (Left and Right in the top bar,
-     * which has its own ends).
+     * which has its own ends). Top to bottom: the top bar, the message bar's buttons (while it
+     * shows some; Left and Right move between them and stop at the ends), then the rows.
      */
     private fun navigate(keyCode: Int): Boolean {
         val focused = currentFocus
         val bar = topBar.buttons
+        val message = messageBar.buttons
         val inBar = focused != null && focused in bar
+        val inMessage = focused != null && focused in message
         val at = lines.indexOfFirst { focused in it.tiles }
-        if (focused == null || (!inBar && at < 0)) {
+        if (focused == null || (!inBar && !inMessage && at < 0)) {
             focusFirst()
             return true
         }
+        val firstRow = lines.firstOrNull()?.tiles.orEmpty()
         val next = when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (inBar) return false
-                val tiles = lines[at].tiles
+                val tiles = if (inMessage) message else lines[at].tiles
                 tiles.getOrNull(tiles.indexOf(focused) + if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
             }
             KeyEvent.KEYCODE_DPAD_UP -> when {
                 inBar -> null
-                at == 0 -> nearest(bar, focused)
+                inMessage -> nearest(bar, focused)
+                at == 0 -> nearest(message.ifEmpty { bar }, focused)
                 else -> nearest(lines[at - 1].tiles, focused)
             }
-            else -> nearest((if (inBar) lines.firstOrNull() else lines.getOrNull(at + 1))?.tiles.orEmpty(), focused)
+            else -> when {
+                inBar -> nearest(message.ifEmpty { firstRow }, focused)
+                inMessage -> nearest(firstRow, focused)
+                else -> nearest(lines.getOrNull(at + 1)?.tiles.orEmpty(), focused)
+            }
         }
         next?.requestFocus()
         return true
@@ -251,7 +279,7 @@ class HomeActivity : Activity() {
             settleAfterLayout = (settleAfterLayout ?: false) || animate
             return
         }
-        if (focused in topBar.buttons) {
+        if (focused in topBar.buttons || focused in messageBar.buttons) {
             page.slideTo(0, animate)
             return
         }
@@ -276,12 +304,19 @@ class HomeActivity : Activity() {
         val services = Apps.services(this)
         // Commercial Break²'s services join Favorites by themselves (spec 5.3), before it's read.
         Apps.addNewServices(this, services)
+        Apps.rememberServices(this, services)
         val getCb2 = services.isEmpty() && !Apps.cb2Installed(this)
         val hidden = Apps.hidden(this)
         val apps = Apps.appsRowOrder(Apps.installed(this).filter { it.packageName !in hidden })
         val byKey = (services + apps).associateBy { it.key }
-        val favorites = Apps.favorites(this).mapNotNull { byKey[it] }
-        val key = listOf("get-cb2|$getCb2") + favorites.map { "fav|" + it.key + "|" + it.label } +
+        // Favorite services Commercial Break² no longer has (spec 5.3). Only while it has some
+        // services: without any it's missing or broken, and then its services simply don't show.
+        val dropped = if (services.isEmpty()) emptySet()
+            else Apps.favorites(this).filter { Apps.isService(it) && it !in byKey }.toSet()
+        val favoriteKeys = Apps.favorites(this).filter { it in byKey || it in dropped }
+        val favorites = favoriteKeys.mapNotNull { byKey[it] }
+        val key = listOf("get-cb2|$getCb2") +
+            favoriteKeys.map { k -> byKey[k]?.let { "fav|" + k + "|" + it.label } ?: ("gone|" + k + "|" + Apps.lastLabel(this, k)) } +
             apps.map { "app|" + it.key + "|" + it.label }
         if (key == shown && !force) return
         shown = key
@@ -306,17 +341,25 @@ class HomeActivity : Activity() {
             built += line
         }
         val banner = views.dp(HomeSizes.BANNER_WIDTH)
-        topRows.forEach { row -> add("top|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
+        topRows.forEach { row -> add(TOP + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
         // Favorites: "Get Commercial Break²" first while it isn't installed, then the favorites.
         add(FAVORITES, "Favorites") { line ->
+            // Select starts the install once that card is built (spec 7.1); until then, where to get it.
             val get = if (!getCb2) emptyList() else listOf(
-                views.textCard(listOf("Get Commercial Break²", Apps.CB2_RELEASES), GET_CB2, banner,
-                    line.named("Commercial Break² isn't installed")) {
+                cb2Tiles.get(GET_CB2, banner, line.named("Get Commercial Break²")) {
                     Toast.makeText(this, "Install Commercial Break² from ${Apps.CB2_RELEASES}", Toast.LENGTH_LONG).show()
                 })
-            get + favorites.map { tile ->
-                views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label))
+            get + favoriteKeys.map { key ->
+                val tile = byKey[key]
+                if (tile != null) {
+                    views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label))
+                } else {
+                    val label = Apps.lastLabel(this, key) ?: "A Commercial Break² service"
+                    cb2Tiles.dropped(key, label, Apps.lastBanner(this, key), banner, line.named(label)) {
+                        droppedPanel(key, label, favoriteKeys)
+                    }
+                }
             }
         }
 
@@ -336,11 +379,12 @@ class HomeActivity : Activity() {
 
         lines = built
         val favoritesLine = built.firstOrNull { it.key == FAVORITES }
-        firstTile = (favoritesLine ?: built.firstOrNull { it.key == APPS })?.tiles?.firstOrNull()
+        // Home and Back go to the first row under Now playing: Favorites, or with none, Apps (7.7).
+        firstTile = built.firstOrNull { !it.key.startsWith(TOP) }?.tiles?.firstOrNull()
         rebuilding = false
 
         val again = when {
-            before != null && before in topBar.buttons -> before
+            before != null && (before in topBar.buttons || before in messageBar.buttons) -> before
             at >= 0 -> sameTile(old, at, index, wanted)
             wanted != null -> built.flatMap { it.tiles }.firstOrNull { it.tag == wanted }
             else -> null
@@ -363,6 +407,46 @@ class HomeActivity : Activity() {
             .firstNotNullOfOrNull { key -> lines.firstOrNull { it.key == key } } ?: return null
         if (line.key == keys[at]) line.tiles.firstOrNull { wanted != null && it.tag == wanted }?.let { return it }
         return line.tiles.getOrNull(index.coerceAtMost(line.tiles.lastIndex))
+    }
+
+    /**
+     * The panel Select opens on a favorite service Commercial Break² no longer has (spec 5.3):
+     * Remove from favorites (the focus then goes to the tile after it in [around], the
+     * favorites' keys, or the one before) or Keep it for now.
+     */
+    private fun droppedPanel(key: String, label: String, around: List<String>) {
+        val at = around.indexOf(key)
+        val neighbour = around.getOrNull(at + 1) ?: around.getOrNull(at - 1)
+        SidePanel(this).show(label, Apps.lastBanner(this, key), true, listOf(
+            SidePanel.Item("Remove from favorites") {
+                Apps.setFavorite(this, key, false)
+                refresh(force = true, focus = neighbour)
+                Toast.makeText(this, "$label removed from Favorites.", Toast.LENGTH_LONG).show()
+            },
+            SidePanel.Item("Keep it for now") {},
+        ), text = "Commercial Break² doesn't have this service any more. It may have been removed in an update.")
+    }
+
+    /**
+     * No internet (spec 7.5): the top bar's symbol is already red and crossed out; the message bar
+     * (trouble) says so, with Network settings, and goes by itself when the network is back.
+     */
+    private fun showOnline(online: Boolean) {
+        if (online) {
+            messageBar.hide(OFFLINE)
+            return
+        }
+        messageBar.show(MessageBar.Message(MessageBar.Kind.TROUBLE, R.drawable.ic_wifi_off,
+            "No internet. Streaming services won't load until the TV is back online.",
+            buttons = listOf("Network settings" to { openNetworkSettings() }), key = OFFLINE))
+    }
+
+    /** The TV's Wi-Fi settings, or where it has none answering that, its settings. */
+    private fun openNetworkSettings() {
+        val wifi = Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = if (wifi.resolveActivity(packageManager) != null) wifi
+            else Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        views.launch(intent, "Network settings")
     }
 
     /** The tile at the end of Apps that opens All apps: dark, with a dashed outline. No menu. */
@@ -403,7 +487,7 @@ class HomeActivity : Activity() {
         lines.firstOrNull { it.key == FAVORITES }?.tiles?.firstOrNull { it.tag == moving }?.let { views.outline(it, it.hasFocus()) }
     }
 
-    /** The page and every row back to their start, the focus on the first favorite (or app). */
+    /** The page and every row back to their start, the focus on the first tile under Now playing. */
     private fun focusFirst() {
         lines.forEach { it.row.slideTo(0, animate = false) }
         page.slideTo(0, animate = false)
@@ -411,10 +495,12 @@ class HomeActivity : Activity() {
     }
 
     private companion object {
+        const val TOP = "top|" // the keys of the rows above Favorites (Now playing)
         const val FAVORITES = "favorites"
         const val APPS = "apps"
         const val GET_CB2 = "get-cb2"
         const val ALL_APPS = "all-apps"
+        const val OFFLINE = "offline" // the message bar's no-internet message
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
     }
 }
