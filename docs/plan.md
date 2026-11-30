@@ -44,7 +44,7 @@ The reason to use this launcher. From a fresh TV to ad-free TV in as few presses
 
 ### Later (not planned yet)
 
-Ideas to come back to after milestone 3, in no order: content rows ("continue watching" from Commercial Break²), favourites and reordering, a clock and status bar, wallpaper, voice search, inputs, a phone version. Recommendation rows from other apps are out: Android only lets the system launcher read them.
+Ideas to come back to after milestone 3, in no order: content rows ("continue watching" from Commercial Break²), favorites and reordering, a clock and status bar, wallpaper, voice search, inputs, a phone version. Recommendation rows from other apps are out: Android only lets the system launcher read them.
 
 ## Open questions
 

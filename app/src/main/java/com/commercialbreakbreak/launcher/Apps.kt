@@ -7,9 +7,10 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.provider.Settings
 
-/** Something the home screen shows as a tile: a Commercial Break² service or an installed app. */
+/** Something the launcher shows as a tile: a Commercial Break² service or an installed app. */
 class Tile(
     val component: ComponentName,
     val label: String,
@@ -20,14 +21,27 @@ class Tile(
     val intent: Intent,
     /** Not part of the system image, so it can be uninstalled. */
     val removable: Boolean,
+    /** Has a TV launcher entry (LEANBACK_LAUNCHER); false for apps with only a phone one. */
+    val tv: Boolean = true,
+    /** Says it's a game (All apps shows games apart). */
+    val game: Boolean = false,
+    /** One of Commercial Break²'s services. */
+    val service: Boolean = false,
 ) {
     val packageName: String get() = component.packageName
+
+    /** What favorites and focus remember a tile by. */
+    val key: String get() = component.flattenToString()
 }
 
-/** Finds the tiles: Commercial Break²'s services and the apps installed on the TV. */
+/**
+ * Finds the tiles (Commercial Break²'s services and the apps installed on the TV) and remembers
+ * what the user chose: favorites, in their order, and hidden apps.
+ */
 object Apps {
     const val CB2 = "com.commercialbreakbreak.app"
     const val CB2_RELEASES = "github.com/sirkuttin/commercial-break-break/releases"
+    private const val CB2_SETTINGS = "com.commercialbreakbreak.app.action.SETTINGS"
 
     /**
      * Commercial Break²'s TV services, in its own order (Tubi, YouTube, Pluto TV, Paramount+): its
@@ -47,16 +61,16 @@ object Apps {
             .filter { it.exported && it.enabled && it.banner != 0 && it.metaData?.getString("service") != null }
             .map { activity ->
                 val component = ComponentName(activity.packageName, activity.name)
-                tile(pm, activity, Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                tile(pm, activity, Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), tv = true, service = true)
             }
     }
 
     /**
      * Every app with a launcher entry, by name, one tile per app. An app's TV-style entry
      * (LEANBACK_LAUNCHER) is used if it has one; apps with only a phone-style one (LAUNCHER, as
-     * many have on Fire TV) are included too. Left out: this launcher, and Commercial Break², whose
-     * own entry is the "Commercial Break² settings" tile in the services row instead (see [cb2Settings]),
-     * and the TV's Settings app, which is the Settings tile at the end of the Apps row.
+     * many have on Fire TV) are included too, marked as such. Left out: this launcher, Commercial
+     * Break² (its services have their own row; its settings are reached from Settings, see
+     * [cb2Settings]) and the TV's Settings app (Settings links to it).
      */
     fun installed(context: Context): List<Tile> {
         val pm = context.packageManager
@@ -71,22 +85,34 @@ object Apps {
                 val intent = Intent(Intent.ACTION_MAIN).addCategory(category)
                     .setComponent(ComponentName(activity.packageName, activity.name))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                tiles[activity.packageName] = tile(pm, activity, intent)
+                tiles[activity.packageName] = tile(pm, activity, intent, tv = category == Intent.CATEGORY_LEANBACK_LAUNCHER)
             }
         }
         return tiles.values.sortedBy { it.label.lowercase() }
     }
 
     /**
-     * Commercial Break²'s own entry (its picker, which holds its Settings, controller settings and
-     * updates), for the tile at the end of the services row. Null if CB² isn't installed.
+     * Commercial Break²'s public settings screen (CB² 0.9.1 and later), for Settings' "Commercial
+     * Break² settings": its settings list, or straight to one [service]'s settings (on TV: tubi,
+     * youtube, pluto, paramount or controller; CB² ignores any other id). Always aimed at CB² by
+     * package, since a "CB² test" build may answer the same action. Not a new task: Back from it
+     * returns here, not to whatever CB² screen was last open. Null if CB² is missing or older.
      */
-    fun cb2Settings(context: Context): Intent? =
-        (context.packageManager.getLeanbackLaunchIntentForPackage(CB2)
-            ?: context.packageManager.getLaunchIntentForPackage(CB2))
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun cb2Settings(context: Context, service: String? = null): Intent? {
+        val intent = Intent(CB2_SETTINGS).setPackage(CB2)
+        if (service != null) intent.putExtra("service", service)
+        return intent.takeIf { context.packageManager.resolveActivity(it, 0) != null }
+    }
 
-    /** The packages hidden from the Apps row (see the app menu's Hide). */
+    /** Commercial Break² is installed (any version). */
+    fun cb2Installed(context: Context): Boolean = try {
+        context.packageManager.getPackageInfo(CB2, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** The packages hidden from the launcher (see the app menu's Hide). */
     fun hidden(context: Context): Set<String> =
         prefs(context).getStringSet(HIDDEN, null).orEmpty()
 
@@ -95,16 +121,49 @@ object Apps {
         prefs(context).edit().putStringSet(HIDDEN, now).apply()
     }
 
+    /** The favorites' keys ([Tile.key]), in the user's order. */
+    fun favorites(context: Context): List<String> =
+        prefs(context).getString(FAVOURITES, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+
+    fun setFavorite(context: Context, key: String, favorite: Boolean) {
+        val now = favorites(context).filter { it != key } + listOfNotNull(key.takeIf { favorite })
+        saveFavorites(context, now)
+    }
+
+    /** Moves a favorite [by] places (negative: towards the start); returns whether it moved. */
+    fun moveFavorite(context: Context, key: String, by: Int): Boolean {
+        val list = favorites(context).toMutableList()
+        val from = list.indexOf(key)
+        val to = from + by
+        if (from < 0 || to !in list.indices) return false
+        list.add(to, list.removeAt(from))
+        saveFavorites(context, list)
+        return true
+    }
+
+    private fun saveFavorites(context: Context, keys: List<String>) =
+        prefs(context).edit().putString(FAVOURITES, keys.joinToString("\n")).apply()
+
     private const val HIDDEN = "hidden"
+    private const val FAVOURITES = "favorites"
 
     private fun prefs(context: Context) = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
-    private fun tile(pm: PackageManager, activity: ActivityInfo, intent: Intent) = Tile(
-        component = intent.component!!,
-        label = activity.loadLabel(pm).toString(),
-        banner = activity.loadBanner(pm) ?: activity.applicationInfo.loadBanner(pm),
-        icon = activity.loadIcon(pm),
-        intent = intent,
-        removable = activity.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
-    )
+    private fun tile(pm: PackageManager, activity: ActivityInfo, intent: Intent, tv: Boolean, service: Boolean = false): Tile {
+        val app = activity.applicationInfo
+        @Suppress("DEPRECATION")
+        val game = (Build.VERSION.SDK_INT >= 26 && app.category == ApplicationInfo.CATEGORY_GAME) ||
+            app.flags and ApplicationInfo.FLAG_IS_GAME != 0
+        return Tile(
+            component = intent.component!!,
+            label = activity.loadLabel(pm).toString(),
+            banner = activity.loadBanner(pm) ?: app.loadBanner(pm),
+            icon = activity.loadIcon(pm),
+            intent = intent,
+            removable = app.flags and ApplicationInfo.FLAG_SYSTEM == 0,
+            tv = tv,
+            game = game,
+            service = service,
+        )
+    }
 }

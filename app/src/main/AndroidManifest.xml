@@ -14,10 +14,26 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- The top bar's Search and notifications (see TopBar.kt). -->
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.search.action.GLOBAL_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="com.android.tv.action.OPEN_NOTIFICATIONS_PANEL" />
+        </intent>
+        <provider android:authorities="com.android.tv.notifications.NotificationContentProvider" />
     </queries>
 
     <!-- The app menu's Uninstall (Android 9+ asks for this before showing the uninstall prompt). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- The top bar's network symbol. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The top bar's notifications count, from the TV's notifications provider; Android TV may
+         keep it to its own apps, and the bell then shows without a number. -->
+    <uses-permission android:name="com.android.tv.permission.RECEIVE_NOTIFICATIONS" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -54,9 +70,18 @@
             </intent-filter>
         </activity>
 
-        <!-- Settings, from the home screen's gear: the launcher's, Commercial Break²'s and the TV's. -->
+        <!-- All apps, from the top bar's All apps button. -->
+        <activity
+            android:name=".AllAppsActivity"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- Settings, from the home screen's gear: a panel over the home screen (a see-through window)
+             with the launcher's, Commercial Break²'s and the TV's settings. -->
         <activity
             android:name=".SettingsActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
             android:screenOrientation="landscape"
             android:excludeFromRecents="true"
             android:exported="false" />
