@@ -5,23 +5,20 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
-import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
 /**
  * Settings, opened by the gear on the home screen: a panel down the right side over the dimmed
- * home screen (like the TV's own Settings panel), one place for every setting on the TV. The
- * launcher's own come first (Hidden apps, while there are any), then the ways into Commercial
- * Break²'s settings and the TV's.
+ * home screen (like the TV's own Settings panel), one place for every setting on the TV
+ * (home-screen spec 5.11). The launcher's own come first, each only while it applies (Commercial
+ * Break² services not in Favorites, Hidden apps), then the ways into Commercial Break²'s settings
+ * and the TV's, then the launcher's version.
  */
 class SettingsActivity : Activity() {
 
@@ -32,20 +29,11 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         views = TileViews(this)
-        menu = AppMenu(this, views) { build() }
-        list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(32), dp(40), dp(32), dp(32))
-        }
+        // Its lists (Hidden apps) cover this panel; the home screen is dimmed once already.
+        menu = AppMenu(this, views) { build() }.apply { dimBehind = false }
+        list = SidePanel.column(this)
         // The window is see-through (its theme): the home screen shows, dimmed, beside the panel.
-        setContentView(FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(0xa0, 0, 0, 0))
-            addView(ScrollView(context).apply {
-                setBackgroundColor(Look.PANEL)
-                isFillViewport = true
-                addView(list)
-            }, FrameLayout.LayoutParams(dp(PANEL_WIDTH), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
-        })
+        setContentView(SidePanel.screen(this, list, dim = true))
     }
 
     /** Built on every start: Commercial Break² may have been installed or removed meanwhile. */
@@ -63,6 +51,14 @@ class SettingsActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(4), 0, 0, dp(24))
         })
+
+        val missing = Apps.servicesNotInFavorites(this, Apps.services(this))
+        if (missing.isNotEmpty()) {
+            list.addView(item("Commercial Break² services", "${missing.size} not in Favorites") { addServices(missing) })
+        }
+
+        // "Show what's playing" (home-screen spec 5.11, item 2) goes here, between Commercial
+        // Break² services and Hidden apps, while the launcher has no notification access.
 
         val hidden = Apps.hidden(this)
         val hiddenApps = Apps.installed(this).filter { it.packageName in hidden }
@@ -98,30 +94,23 @@ class SettingsActivity : Activity() {
         (list.getChildAt(1) as? View)?.requestFocus()
     }
 
-    /** A focusable line with a title and a smaller description under it. */
-    private fun item(title: String, description: String, onClick: () -> Unit): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        isFocusable = true
-        setPadding(dp(20), dp(14), dp(20), dp(14))
-        background = GradientDrawable().apply { setColor(Look.CARD); cornerRadius = dp(8).toFloat() }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { bottomMargin = dp(12) }
-        addView(TextView(context).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 18f
+    /**
+     * The Commercial Break² services that aren't in Favorites (the user removed them), in a list
+     * covering this panel: Select adds one back at the end of Favorites (home-screen spec 5.11).
+     */
+    private fun addServices(services: List<Tile>) {
+        SidePanel(this, dim = false).show("Commercial Break² services", null, false, services.map { tile ->
+            SidePanel.Item(tile.label, "Add it to Favorites") {
+                Apps.setFavorite(this, tile.key, true)
+                Toast.makeText(this, "${tile.label} added to Favorites, at the end of the row.", Toast.LENGTH_LONG).show()
+                build()
+            }
         })
-        addView(TextView(context).apply {
-            text = description
-            setTextColor(Color.WHITE)
-            alpha = 0.7f
-            textSize = 14f
-        })
-        setOnClickListener { onClick() }
-        setOnFocusChangeListener { view, hasFocus ->
-            (view.background as GradientDrawable).setStroke(if (hasFocus) dp(3) else 0, Color.WHITE)
-        }
     }
+
+    /** A focusable line with a title and a smaller description under it. */
+    private fun item(title: String, description: String, onClick: () -> Unit): View =
+        SidePanel.item(this, title, description, onClick)
 
     private fun launch(intent: Intent, name: String) {
         try {
@@ -139,6 +128,5 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val TAG = "Settings"
-        const val PANEL_WIDTH = 380
     }
 }
