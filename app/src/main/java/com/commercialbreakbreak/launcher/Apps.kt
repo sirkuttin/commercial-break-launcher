@@ -6,9 +6,15 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
+import java.io.File
 
 /** Something the launcher shows as a tile: a Commercial Break² service or an installed app. */
 class Tile(
@@ -162,6 +168,53 @@ object Apps {
         return services.filter { it.key !in favorites }
     }
 
+    /** [key] (a [Tile.key]) is one of Commercial Break²'s services, whether CB² still has it or not. */
+    fun isService(key: String): Boolean = ComponentName.unflattenFromString(key)?.packageName == CB2
+
+    /**
+     * Keeps each of [services]' name and banner, for when Commercial Break² drops one that's in
+     * Favorites (home-screen spec 5.3): its tile stays, greyed, and Android can no longer say what
+     * it was called or show its banner. The name is kept in the preferences, the banner as a
+     * picture in the app's files; both are only written when new or changed.
+     */
+    fun rememberServices(context: Context, services: List<Tile>) {
+        val prefs = prefs(context)
+        val labels = services.filter { prefs.getString(LABEL + it.key, null) != it.label }
+        if (labels.isNotEmpty()) prefs.edit().apply { labels.forEach { putString(LABEL + it.key, it.label) } }.apply()
+        for (service in services) {
+            val banner = service.banner ?: continue
+            val file = bannerFile(context, service.key)
+            if (file.exists()) continue
+            try {
+                file.parentFile?.mkdirs()
+                val width = banner.intrinsicWidth.takeIf { it in 1..640 } ?: 320
+                val height = banner.intrinsicHeight.takeIf { it in 1..360 } ?: 180
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val copy = banner.constantState?.newDrawable(context.resources)?.mutate() ?: banner
+                copy.setBounds(0, 0, width, height)
+                copy.draw(Canvas(bitmap))
+                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Can't keep ${service.label}'s banner", e)
+                file.delete()
+            }
+        }
+    }
+
+    /** The name a service had when last seen ([rememberServices]), or null if it never was. */
+    fun lastLabel(context: Context, key: String): String? = prefs(context).getString(LABEL + key, null)
+
+    /** The banner a service had when last seen ([rememberServices]), or null. */
+    fun lastBanner(context: Context, key: String): Drawable? {
+        val file = bannerFile(context, key)
+        if (!file.exists()) return null
+        val bitmap = BitmapFactory.decodeFile(file.path) ?: return null
+        return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun bannerFile(context: Context, key: String) =
+        File(File(context.filesDir, "banners"), key.replace(Regex("[^A-Za-z0-9]"), "_") + ".png")
+
     /** The favorites' keys ([Tile.key]), in the user's order. */
     fun favorites(context: Context): List<String> =
         prefs(context).getString(FAVORITES, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
@@ -188,6 +241,8 @@ object Apps {
     private const val HIDDEN = "hidden"
     private const val FAVORITES = "favorites"
     private const val SEEN_SERVICES = "seenServices"
+    private const val LABEL = "label|" // + a service's key: its name when last seen
+    private const val TAG = "Apps"
 
     private fun prefs(context: Context) = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 

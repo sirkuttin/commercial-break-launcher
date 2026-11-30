@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Network
@@ -24,12 +25,15 @@ import android.widget.TextView
  * The home screen's top bar: Search (the TV's own search and assistant) and All apps on the left; on the right
  * the notifications (a count, opening the TV's own notifications panel), the network, the gear
  * (Settings) and the clock. Search and notifications only show where the TV has them.
+ *
+ * The network symbol shows Wi-Fi or cable while the TV has internet, and turns red and crossed
+ * out while it hasn't (spec 7.5); [online] tells HomeActivity, which says so in the message bar.
  */
 class TopBar(private val activity: Activity, private val views: TileViews) {
 
     val view: LinearLayout
     private val network = ImageView(activity)
-    private val offline = TextView(activity)
+    private var connected: Boolean? = null // what [online] was last told; null: not yet
     private var bell: View? = null
     private var bellCount: TextView? = null
     private val main = Handler(Looper.getMainLooper())
@@ -82,16 +86,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
                 }
                 addView(bell, buttonPlace())
             }
-            addView(FrameLayout(context).apply {
-                addView(network, FrameLayout.LayoutParams(views.dp(26), views.dp(26), Gravity.CENTER))
-                addView(offline.apply {
-                    text = "Offline"
-                    setTextColor(Color.WHITE)
-                    textSize = 16f
-                    alpha = 0.8f
-                    visibility = View.GONE
-                }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            }, gap())
+            addView(network, LinearLayout.LayoutParams(views.dp(26), views.dp(26)).apply { marginStart = views.dp(GAP) })
             addView(button(R.drawable.ic_settings, "Settings") {
                 activity.startActivity(Intent(activity, SettingsActivity::class.java))
             }, buttonPlace())
@@ -121,6 +116,13 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
      */
     val buttons: List<View> get() = (0 until view.childCount).map { view.getChildAt(it) }.filter { it.isFocusable }
 
+    /**
+     * Set by HomeActivity: called with false when the TV loses its internet, with true when it's
+     * back (and once at the first [start], whichever it is). Only on a change, though Android
+     * reports the network again and again.
+     */
+    var online: ((Boolean) -> Unit)? = null
+
     /** Listens for the network and notifications while the home screen is showing. */
     fun start() {
         showNetwork(connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) })
@@ -146,9 +148,19 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> R.drawable.ic_ethernet
             else -> R.drawable.ic_wifi
         }
-        if (icon != null) network.setImageResource(icon)
-        network.visibility = if (icon != null) View.VISIBLE else View.GONE
-        offline.visibility = if (icon == null) View.VISIBLE else View.GONE
+        if (icon != null) {
+            network.setImageResource(icon)
+            network.clearColorFilter()
+        } else {
+            network.setImageResource(R.drawable.ic_wifi_off)
+            network.setColorFilter(OFFLINE, PorterDuff.Mode.SRC_IN)
+        }
+        network.contentDescription = if (icon != null) "Connected" else "No internet"
+        val now = icon != null
+        if (now != connected) {
+            connected = now
+            online?.invoke(now)
+        }
     }
 
     /**
@@ -203,6 +215,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
     private companion object {
         const val TAG = "TopBar"
         const val GAP = 12 // dp between buttons, as between tiles
+        val OFFLINE = Color.rgb(0xff, 0x8a, 0x7a) // the network symbol without internet (spec 7.5)
         const val NOTIFICATIONS_PANEL = "com.android.tv.action.OPEN_NOTIFICATIONS_PANEL"
         const val GLOBAL_SEARCH = "android.search.action.GLOBAL_SEARCH"
         val NOTIFICATIONS: Uri = Uri.parse("content://com.android.tv.notifications.NotificationContentProvider/notifications")
