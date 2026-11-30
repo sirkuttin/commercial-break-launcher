@@ -11,42 +11,40 @@ Each card: **what you'd see**, **why**, **cost** (size of the job and its risks)
 
 ## Up next
 
-(Nothing agreed. Next proposals are below.)
+### Clock and Wi-Fi next to the gear
+*Milestone 1. From Projectivy.* **What you'd see:** the time, and a Wi-Fi (or Ethernet) symbol, in the top right corner next to the gear, as Projectivy shows them. A crossed-out symbol when the TV is offline. **Why:** the stock home screens show the time; without it you'd lose it, and "no network" is the first thing to know when a service won't load. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+
+### The focused tile's name under its row
+*Milestone 1. From Projectivy.* **What you'd see:** the name of the focused tile ("YouTube CB²", "GeForce NOW") in large text under its row. Banners without text (or with a logo only) become clear. **Why:** many banners are just a logo; Projectivy does this and it reads well from the sofa. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+
+### Favourites row and an All apps grid
+*Milestone 1. From your Projectivy setup and the Shield's stock launcher (both seen 2026-11-29).* **What you'd see:** the top row is your Commercial Break² services first, then any apps you add (hold Select on an app: "Add to favourites"), like Pandora in your Projectivy Favourites. Below it, instead of one long row of every app, an "All apps" tile opens a grid of everything installed, six across, with games in their own section, as the stock launcher's Apps tab does. Favourites can be moved (hold Select: "Move", arrows, Select to drop), as on the stock launcher. **Why:** your own setups put CB² and Pandora together, so the top row is really "what I watch"; and with 30+ apps one long row is many presses to scroll, while a grid is quick. **Cost:** medium (a remembered list and order, the grid screen, Move). **Recommendation:** yes. Open question: does the top row stay titled "Commercial Break²" with other apps in it? I'd call it "Favourites" with the CB² services always first. **Verdict:** yes (2026-11-29). Owner's change: the Commercial Break² services keep their own row; a Favourites row goes above it, and any app can be added to it, CB² services included. The top of the home screen is then Favourites, then Commercial Break², and All apps opens the grid.
+
+### Phone-only apps in their own section
+*Milestone 1. From Projectivy.* **What you'd see:** apps that only have a phone-style entry (no TV banner; Brave, Files on the Shield) get their own section of smaller square icons ("Phone apps") at the end of All apps, instead of grey cards among the TV apps. (The stock launcher doesn't show them at all.) **Why:** they have no TV banner, so they're drawn as an icon on a grey card, which makes the Apps row look patchy; they're also often awkward with a remote. Fire TV has many of these. **Cost:** small. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+
+### Hidden apps in Settings instead of a tile
+*Milestone 1.* **What you'd see:** the "Hidden apps" tile leaves the end of the Apps row; hidden apps are listed under the gear's Settings instead ("Hidden apps", with Open and Show in Apps as now). **Why:** the Settings screen has no launcher settings of its own yet, and hidden apps are a setting more than a destination; the row stays only apps. **Cost:** tiny. **Recommendation:** yes, but it's a matter of taste: the tile is easier to find, Settings is tidier. **Verdict:** yes (2026-11-29).
+
+### Notifications: a bubble next to the gear
+*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a small number next to the gear when the TV has notifications (2 on the Shield today: "New features available now" and "USB debugging connected"); selecting it opens the TV's own notifications panel, the same one the stock launcher opens. **Why:** without the stock home screen there'd be no way to see them. **Cost:** small if Android TV lets another app open that panel (it belongs to Google's recommendations app, not the launcher) and read the count; medium to large otherwise (a permission you'd switch on and our own panel). Fire TV and Google TV do it differently. **Recommendation:** yes, but first a quick check whether the system panel can be opened; if it can't, later. **Verdict:** yes (2026-11-29).
+
+### Search button
+*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a Search (microphone) button at the top, as the stock launcher has at its top left, opening the TV's own search and Google Assistant. **Why:** remotes without a mic button would otherwise have no way to search; the stock launcher's Search goes with it. **Cost:** small; opened differently on Google TV and Fire TV. **Recommendation:** yes. **Verdict:** yes (2026-11-29).
+
+### The launcher's own banner and icon
+*Milestone 1.* **What you'd see:** its own tile picture in the TV's app list and in Settings, instead of Commercial Break²'s placeholder. **Why:** two apps with the same picture is confusing, especially in the "choose a home app" dialog; on the Shield's stock launcher it already shows as a second "Commercial Break²" tile next to CB²'s own. **Cost:** small; drawn with a script like CB²'s `tools/icon.ps1`. **Recommendation:** yes, but you choose the look (I'd suggest CB²'s style with a "Launcher" or house mark). **Verdict:** yes (2026-11-29).
 
 ## Proposed
 
-### Hidden apps in Settings instead of a tile
-*Milestone 1.* **What you'd see:** the "Hidden apps" tile leaves the end of the Apps row; hidden apps are listed under the gear's Settings instead ("Hidden apps", with Open and Show in Apps as now). **Why:** the Settings screen has no launcher settings of its own yet, and hidden apps are a setting more than a destination; the row stays only apps. **Cost:** tiny. **Recommendation:** yes, but it's a matter of taste: the tile is easier to find, Settings is tidier.
-
 ### Home button on Google TV and Fire TV
 *Milestone 1.* **What you'd see:** pressing Home on a Google TV or Fire TV lands on this launcher instead of Google's or Amazon's home screen. A one-time setup screen in the launcher walks you through turning on its "Home button" permission (an Android accessibility service). **Why:** neither system lets you choose a different home screen (only Android TV, like the Shield, does), so without this the launcher is just another app there. This is what makes it a launcher on most TVs. **Cost:** medium to large, the hardest item in milestone 1. It works the way Projectivy does: it notices the stock home screen appearing and replaces it, so the stock home screen may flash briefly. Risks, from Projectivy's experience (reviewed 2026-11-29): a Google TV update in March 2026 stopped Projectivy's Home takeover on some devices (switching its accessibility permission off and on fixed many, not all); the fallback people use is turning off Google's launcher over ADB. Amazon blocks replacing the Fire TV home screen; the usual way there is a remote button mapped to the launcher (Button Mapper and the like), so on Fire TV this may end up as a setup guide rather than a feature. Also wanted: start the launcher when the TV turns on (Projectivy's "Boot on Power"). **Needs a Google TV and a Fire TV to test on.** **Recommendation:** yes, after the items above, built so it can be switched off and the setup screen explains the fallbacks; I'll ask you to set up the test devices when we get here.
-
-### Clock and Wi-Fi next to the gear
-*Milestone 1. From Projectivy.* **What you'd see:** the time, and a Wi-Fi (or Ethernet) symbol, in the top right corner next to the gear, as Projectivy shows them. A crossed-out symbol when the TV is offline. **Why:** the stock home screens show the time; without it you'd lose it, and "no network" is the first thing to know when a service won't load. **Cost:** small. **Recommendation:** yes.
-
-### The focused tile's name under its row
-*Milestone 1. From Projectivy.* **What you'd see:** the name of the focused tile ("YouTube CB²", "GeForce NOW") in large text under its row. Banners without text (or with a logo only) become clear. **Why:** many banners are just a logo; Projectivy does this and it reads well from the sofa. **Cost:** small. **Recommendation:** yes.
-
-### Favourites row and an All apps grid
-*Milestone 1. From your Projectivy setup and the Shield's stock launcher (both seen 2026-11-29).* **What you'd see:** the top row is your Commercial Break² services first, then any apps you add (hold Select on an app: "Add to favourites"), like Pandora in your Projectivy Favourites. Below it, instead of one long row of every app, an "All apps" tile opens a grid of everything installed, six across, with games in their own section, as the stock launcher's Apps tab does. Favourites can be moved (hold Select: "Move", arrows, Select to drop), as on the stock launcher. **Why:** your own setups put CB² and Pandora together, so the top row is really "what I watch"; and with 30+ apps one long row is many presses to scroll, while a grid is quick. **Cost:** medium (a remembered list and order, the grid screen, Move). **Recommendation:** yes. Open question: does the top row stay titled "Commercial Break²" with other apps in it? I'd call it "Favourites" with the CB² services always first.
-
-### Phone-only apps in their own section
-*Milestone 1. From Projectivy.* **What you'd see:** apps that only have a phone-style entry (no TV banner; Brave, Files on the Shield) get their own section of smaller square icons ("Phone apps") at the end of All apps, instead of grey cards among the TV apps. (The stock launcher doesn't show them at all.) **Why:** they have no TV banner, so they're drawn as an icon on a grey card, which makes the Apps row look patchy; they're also often awkward with a remote. Fire TV has many of these. **Cost:** small. **Recommendation:** yes.
-
-### Notifications: a bubble next to the gear
-*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a small number next to the gear when the TV has notifications (2 on the Shield today: "New features available now" and "USB debugging connected"); selecting it opens the TV's own notifications panel, the same one the stock launcher opens. **Why:** without the stock home screen there'd be no way to see them. **Cost:** small if Android TV lets another app open that panel (it belongs to Google's recommendations app, not the launcher) and read the count; medium to large otherwise (a permission you'd switch on and our own panel). Fire TV and Google TV do it differently. **Recommendation:** yes, but first a quick check whether the system panel can be opened; if it can't, later.
-
-### Search button
-*Milestone 1. From the Shield's stock launcher.* **What you'd see:** a Search (microphone) button at the top, as the stock launcher has at its top left, opening the TV's own search and Google Assistant. **Why:** remotes without a mic button would otherwise have no way to search; the stock launcher's Search goes with it. **Cost:** small; opened differently on Google TV and Fire TV. **Recommendation:** yes.
 
 ### Wallpaper, with rows fading when not focused
 *Later. From Projectivy.* **What you'd see:** a picture behind the rows instead of the plain dark background, and the rows you're not in fade out a little. **Why:** it's most of what makes Projectivy look good, and the fading shows at a glance which row you're in. **Cost:** medium: picking pictures (bundled ones, or your own from a USB stick or URL), keeping text readable on any picture. **Recommendation:** later, after milestone 2; it's polish, not function.
 
 ### Inputs (HDMI) as tiles
 *Later. From Projectivy.* **What you'd see:** on TVs with HDMI inputs (Google TV and Fire TV televisions, not the Shield or the onn), tiles for each input ("PlayStation", "Cable box") that switch to it in one press. **Why:** reviewers single this out in Projectivy; on a TV set it replaces digging through the input menu. **Cost:** medium, and only testable on an actual TV set. **Recommendation:** later, and only if you have such a TV to test on.
-
-### The launcher's own banner and icon
-*Milestone 1.* **What you'd see:** its own tile picture in the TV's app list and in Settings, instead of Commercial Break²'s placeholder. **Why:** two apps with the same picture is confusing, especially in the "choose a home app" dialog; on the Shield's stock launcher it already shows as a second "Commercial Break²" tile next to CB²'s own. **Cost:** small; drawn with a script like CB²'s `tools/icon.ps1`. **Recommendation:** yes, but you choose the look (I'd suggest CB²'s style with a "Launcher" or house mark).
 
 ## Done
 
