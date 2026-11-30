@@ -37,6 +37,8 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 
 - While a service's web page (or CB²'s own player) plays audio or video, CB² keeps an active media session for it: PlaybackState (state, position, speed, update time; actions PLAY, PAUSE, PLAY_PAUSE, SEEK_TO, and SKIP_TO_NEXT only when there is a next item), MediaMetadata (TITLE, ARTIST = channel/show/service name, DURATION unless live, ART or ART_URI), and a `sessionActivity` that brings that service back as it was. Released or inactive when playback ends or the service closes. The launcher finds it with `MediaSessionManager.getActiveSessions` (notification access).
 
+- **Video only while it's on screen** (2026-11-30): a CB² video's session is active only while the video is visible, full screen or in its picture-in-picture window. Home moves a playing video into the window (unless the user turned that off), so the session stays and keeps playing; when the window closes, or the video was left without one, the session ends and the launcher's card goes. A stopped video is Continue watching's, later. One CB² video at a time: opening another service or video closes the old window.
+
 ## How the launcher uses it
 
 - With contract ≥ 1: the services and choice come from the provider. Favorites gets the **chosen** services (home-screen spec 5.3: first time at the front in CB²'s order; a service chosen later at the end; one the user removed from Favorites stays removed). Unchosen services aren't added and aren't marked seen, so choosing them later in CB² adds them.
