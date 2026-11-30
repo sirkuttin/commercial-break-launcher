@@ -460,6 +460,7 @@ class HomeActivity : Activity() {
                 text = "All apps"
                 setTextColor(Color.rgb(0xdd, 0xdd, 0xdd))
                 textSize = 15f
+                gravity = Gravity.CENTER
                 setPadding(0, views.dp(5), 0, 0)
             })
         }
