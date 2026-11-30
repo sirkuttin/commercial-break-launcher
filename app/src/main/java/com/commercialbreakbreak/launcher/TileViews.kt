@@ -36,9 +36,12 @@ class TileViews(private val activity: Activity) {
 
     private var menuShown = false // Select is held on a tile and its menu opened (see frame)
 
-    /** A tile: the app's banner, or its icon and name on a card when it has no banner. */
-    fun card(tile: Tile, width: Int, menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?): View {
-        val onClick = { launch(tile.intent, tile.label) }
+    /**
+     * A tile: the app's banner, or its icon and name on a card when it has no banner. Select opens
+     * it, or does [click] instead if given.
+     */
+    fun card(tile: Tile, width: Int, menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?, click: (() -> Unit)? = null): View {
+        val onClick = click ?: { launch(tile.intent, tile.label) }
         val banner = tile.banner ?: return iconCard(tile.icon, tile.label, tile.key, width, width * 9 / 16, menu, focused, onClick = onClick)
         val face = ImageView(activity).apply {
             setImageDrawable(banner)

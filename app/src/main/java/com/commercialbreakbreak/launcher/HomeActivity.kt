@@ -45,8 +45,10 @@ import kotlin.math.abs
  * first item is "Sleep now").
  *
  * Favorites also holds the two tiles of [Cb2Tiles]: Get Commercial Break² while it isn't
- * installed, and, greyed, any favorite service Commercial Break² no longer has (spec 5.3). While
- * the TV has no internet, the message bar says so (spec 7.5).
+ * installed (Select installs it), and, greyed, any favorite service Commercial Break² no longer has
+ * (spec 5.3); before Commercial Break²'s first-time choice, its services show at the front without
+ * being added. The Commercial Break² flows (install, setup, updates, failures: spec section 7) are
+ * [Cb2Flows]'. While the TV has no internet, the message bar says so (spec 7.5).
  */
 class HomeActivity : Activity() {
 
@@ -55,6 +57,7 @@ class HomeActivity : Activity() {
     private lateinit var topBar: TopBar
     private lateinit var messageBar: MessageBar
     private lateinit var cb2Tiles: Cb2Tiles
+    private lateinit var flows: Cb2Flows
     private lateinit var content: LinearLayout
     private lateinit var page: HomePage
     private lateinit var topRows: List<HomeRow>
@@ -85,6 +88,8 @@ class HomeActivity : Activity() {
         topBar = TopBar(this, views)
         messageBar = MessageBar(this, views)
         cb2Tiles = Cb2Tiles(this, views)
+        flows = Cb2Flows(this, views, messageBar, cb2Tiles) { focus -> refresh(force = focus != null, focus = focus) }
+        if (Cb2Updates.debugExtras(this, intent)) Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
         // The bar's buttons are going while focused: the focus goes down to the first row.
         messageBar.focusLeaving = {
             val from = currentFocus
@@ -130,6 +135,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+        flows.destroy()
         super.onDestroy()
     }
 
@@ -144,6 +150,7 @@ class HomeActivity : Activity() {
         registerReceiver(packagesChanged, filter)
         topBar.start()
         (topRows + bottomRows).forEach { it.start() }
+        flows.start()
         if (slept) {
             slept = false
             focusFirst()
@@ -157,12 +164,26 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        flows.resume()
+    }
+
+    override fun onPause() {
+        flows.pause()
+        super.onPause()
+    }
+
+    /** Commercial Break²'s setup came back (see [Cb2Flows.setupResult]). */
+    @Deprecated("Activity Result APIs are AndroidX; plain views here")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        if (!flows.setupResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStop() {
         unregisterReceiver(packagesChanged)
         topBar.stop()
         (topRows + bottomRows).forEach { it.stop() }
+        flows.stop()
         endMove()
         backDown = false
         super.onStop()
@@ -171,6 +192,15 @@ class HomeActivity : Activity() {
     /** Home while the home screen is showing: back to the first favorite, the page at the top. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (Cb2Updates.debugExtras(this, intent)) {
+            Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
+            refresh(force = true)
+        }
+        // Settings' Get Commercial Break²: Settings closed; the install starts here.
+        if (intent.action == Cb2Flows.ACTION_GET_CB2) {
+            flows.getSelected()
+            return
+        }
         if (Intent.ACTION_MAIN == intent.action && hasWindowFocus()) {
             endMove()
             focusFirst()
@@ -301,11 +331,17 @@ class HomeActivity : Activity() {
     }
 
     private fun refresh(force: Boolean = false, focus: String? = null) {
-        val services = Apps.services(this)
-        // Commercial Break²'s services join Favorites by themselves (spec 5.3), before it's read.
-        Apps.addNewServices(this, services)
+        val cb2 = Apps.cb2(this)
+        val services = cb2.services
+        // Commercial Break²'s services join Favorites by themselves (spec 5.3), before it's read:
+        // with the agreement, only the ones chosen in CB², once its first-time choice is made.
+        if (cb2.setUp) Apps.addNewServices(this, cb2.chosen)
         Apps.rememberServices(this, services)
-        val getCb2 = services.isEmpty() && !Apps.cb2Installed(this)
+        flows.updateBar(cb2)
+        val getCb2 = !cb2.installed
+        // Before CB²'s first-time choice (agreement, set_up = 0): its services show at the front of
+        // Favorites without being added; Select runs its setup first (see Cb2Flows.serviceSelected).
+        val provisional = if (cb2.setUp) emptyList() else cb2.chosen.filter { it.key !in Apps.favorites(this) }
         val hidden = Apps.hidden(this)
         val apps = Apps.appsRowOrder(Apps.installed(this).filter { it.packageName !in hidden })
         val byKey = (services + apps).associateBy { it.key }
@@ -315,7 +351,7 @@ class HomeActivity : Activity() {
             else Apps.favorites(this).filter { Apps.isService(it) && it !in byKey }.toSet()
         val favoriteKeys = Apps.favorites(this).filter { it in byKey || it in dropped }
         val favorites = favoriteKeys.mapNotNull { byKey[it] }
-        val key = listOf("get-cb2|$getCb2") +
+        val key = listOf("get-cb2|$getCb2") + provisional.map { "new|" + it.key } +
             favoriteKeys.map { k -> byKey[k]?.let { "fav|" + k + "|" + it.label } ?: ("gone|" + k + "|" + Apps.lastLabel(this, k)) } +
             apps.map { "app|" + it.key + "|" + it.label }
         if (key == shown && !force) return
@@ -343,17 +379,20 @@ class HomeActivity : Activity() {
         val banner = views.dp(HomeSizes.BANNER_WIDTH)
         topRows.forEach { row -> add(TOP + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
-        // Favorites: "Get Commercial Break²" first while it isn't installed, then the favorites.
+        // Favorites: "Get Commercial Break²" first while it isn't installed (Select installs it, spec
+        // 7.1), or CB²'s services before its first-time choice, then the favorites.
         add(FAVORITES, "Favorites") { line ->
-            // Select starts the install once that card is built (spec 7.1); until then, where to get it.
+            val (status, progress) = flows.getStatus()
             val get = if (!getCb2) emptyList() else listOf(
-                cb2Tiles.get(GET_CB2, banner, line.named("Get Commercial Break²")) {
-                    Toast.makeText(this, "Install Commercial Break² from ${Apps.CB2_RELEASES}", Toast.LENGTH_LONG).show()
-                })
-            get + favoriteKeys.map { key ->
+                cb2Tiles.get(GET_CB2, banner, status, progress, line.named("Get Commercial Break²")) { flows.getSelected() })
+            val fresh = provisional.map { tile ->
+                views.card(tile, banner, null, line.named(tile.label)) { flows.serviceSelected(tile) }
+            }
+            get + fresh + favoriteKeys.map { key ->
                 val tile = byKey[key]
                 if (tile != null) {
-                    views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label))
+                    val click = if (tile.service) ({ flows.serviceSelected(tile) }) else null
+                    views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label), click)
                 } else {
                     val label = Apps.lastLabel(this, key) ?: "A Commercial Break² service"
                     cb2Tiles.dropped(key, label, Apps.lastBanner(this, key), banner, line.named(label)) {
