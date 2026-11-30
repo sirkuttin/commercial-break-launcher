@@ -6,26 +6,40 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.widget.HorizontalScrollView
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.abs
 
 /**
- * The home screen: the top bar ([TopBar]), then Favorites (any apps the user adds, Commercial
- * Break²'s services included; no row until there's one), then Commercial Break²'s services in a
- * row of their own, then Apps (every installed app that isn't hidden). The focused tile's name shows under its row. Rebuilt when apps are installed,
- * removed or updated, and after a change from a tile's menu.
+ * The home screen, design D (docs/design/home-screen-spec.md): a page that scrolls up and down,
+ * with the top bar ([TopBar]) and then rows, each shown only when it has tiles: the rows from
+ * [HomeRows.top] (Now playing), Favorites (Commercial Break²'s services, added by themselves, and
+ * the apps the user added), Apps (in [Apps.appsRowOrder], ending with an All apps tile), then the
+ * rows from [HomeRows.bottom] (TV shortcuts). The focused tile's name shows under its row. Rebuilt
+ * when apps are installed, removed or updated, after a change from a tile's menu, and when a
+ * [HomeRow] says its tiles changed.
  *
- * Where the focus lands: coming back from an app, on the tile that opened it (it never moved);
- * Home while the home screen is showing, and the first time it shows after the TV slept, on the
- * first Commercial Break² service. Holding Back opens the TV's Settings panel (on the Shield its
+ * Moving around is done here rather than by Android's focus search, which picks oddly between rows
+ * of different tile sizes: Left and Right stay in the row and stop at its ends; Up and Down go to
+ * the tile in the next row whose centre is nearest, and from the first row up to the top bar. Rows
+ * slide sideways only as far as the focused tile needs; the page stays at the top while the
+ * focused row fits, otherwise it puts the row's tiles 246 dp down (spec section 4).
+ *
+ * Where the focus lands: back from an app, on the tile that opened it (it never moved); Home
+ * while the home screen shows, the first time it shows after the screen went off, and Back, on
+ * the first favorite (or the first app when there are none), the page at the top. When a tile
+ * goes, the focus takes the one that took its place (or the one before); when its whole row goes,
+ * the same place in the row below. Holding Back opens the TV's Settings panel (on the Shield its
  * first item is "Sleep now").
  */
 class HomeActivity : Activity() {
@@ -33,12 +47,18 @@ class HomeActivity : Activity() {
     private lateinit var views: TileViews
     private lateinit var menu: AppMenu
     private lateinit var topBar: TopBar
-    private lateinit var rows: LinearLayout
-    private lateinit var page: ScrollView
-    private var shown: List<String> = emptyList() // the tiles on screen, to rebuild only on a change
-    private var firstTile: View? = null // the first service, where Home returns to
+    private lateinit var content: LinearLayout
+    private lateinit var page: HomePage
+    private lateinit var topRows: List<HomeRow>
+    private lateinit var bottomRows: List<HomeRow>
+    private var lines: List<HomeLine> = emptyList() // the rows on screen, top to bottom
+    private var shown: List<String>? = null // the tiles on screen, to rebuild only on a change
+    private var firstTile: View? = null // the first favorite (or app), where Home and Back go
     private var slept = false // the screen went off since the home screen last showed
+    private var backDown = false // Back was pressed here (not in the app that just closed)
     private var backHeld = false // Back is held and the Settings panel opened
+    private var rebuilding = false // the rows are being rebuilt: focus changes meanwhile mean nothing
+    private var settleAfterLayout: Boolean? = null // place the page once laid out (true: smoothly)
 
     private val packagesChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refresh()
@@ -55,20 +75,35 @@ class HomeActivity : Activity() {
         views = TileViews(this)
         menu = AppMenu(this, views) { focus -> refresh(force = true, focus = focus) }
         topBar = TopBar(this, views)
-        rows = LinearLayout(this).apply {
+        topRows = HomeRows.top(this)
+        bottomRows = HomeRows.bottom(this)
+        (topRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
+
+        // The top bar scrolls away with the page; the first row title is 145 dp down.
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(views.dp(32), views.dp(8), views.dp(32), views.dp(24))
+            clipChildren = false
+            clipToPadding = false
+            setPadding(0, 0, 0, views.dp(HomeSizes.PAGE_END))
+            addView(FrameLayout(context).apply {
+                clipChildren = false
+                addView(topBar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.FIRST_TITLE)))
         }
-        // Scrolls far enough to show the focused row's tile grown and its name line under it.
-        page = TileViews.Page(this, views.dp(48)).apply {
-            isFillViewport = true
-            addView(rows)
+        page = HomePage(this).apply { addView(content) }
+        // Whatever moved the focus (the D-pad, a rebuild, Home), the row and page follow it.
+        page.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
+            if (!rebuilding && now != null) settle(now, animate = true)
         }
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        page.viewTreeObserver.addOnGlobalLayoutListener {
+            val animate = settleAfterLayout ?: return@addOnGlobalLayoutListener
+            settleAfterLayout = null
+            currentFocus?.let { settle(it, animate) }
+        }
+        setContentView(FrameLayout(this).apply {
             setBackgroundColor(Look.BACKGROUND)
-            addView(topBar.view)
-            addView(page, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(page)
         })
         // Registered for the activity's whole life: the screen goes off while another app shows.
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -89,6 +124,7 @@ class HomeActivity : Activity() {
         }
         registerReceiver(packagesChanged, filter)
         topBar.start()
+        (topRows + bottomRows).forEach { it.start() }
         if (slept) {
             slept = false
             focusFirst()
@@ -107,11 +143,13 @@ class HomeActivity : Activity() {
     override fun onStop() {
         unregisterReceiver(packagesChanged)
         topBar.stop()
+        (topRows + bottomRows).forEach { it.stop() }
         endMove()
+        backDown = false
         super.onStop()
     }
 
-    /** Home while the home screen is showing: back to the first service. */
+    /** Home while the home screen is showing: back to the first favorite, the page at the top. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (Intent.ACTION_MAIN == intent.action && hasWindowFocus()) {
@@ -121,9 +159,10 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * Back: while a favorite is being moved, ends the move; held, opens the TV's Settings panel;
-     * otherwise nothing (there is nothing behind the home screen). While moving, Left and Right
-     * move the favorite and Select ends the move.
+     * The D-pad moves the focus as described above. Back: while a favorite is being moved, ends
+     * the move; held, opens the TV's Settings panel; pressed, goes to the first favorite (if the
+     * focus isn't there already). While moving, Left and Right move the favorite and Select ends
+     * the move.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val moving = views.moving
@@ -143,69 +182,212 @@ class HomeActivity : Activity() {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> return true
             }
         }
+        if (event.keyCode in ARROWS && event.action == KeyEvent.ACTION_DOWN && navigate(event.keyCode)) return true
         if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
         when {
-            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !event.isLongPress -> backHeld = false
+            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !event.isLongPress -> {
+                backDown = true
+                backHeld = false
+            }
             event.action == KeyEvent.ACTION_DOWN && !backHeld -> {
                 backHeld = true
                 views.launch(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "TV settings")
+            }
+            // Only a press that started here: an app closing on Back leaves its release to us.
+            event.action == KeyEvent.ACTION_UP -> {
+                if (backDown && !backHeld && !event.isCanceled && currentFocus != firstTile) focusFirst()
+                backDown = false
             }
         }
         return true
     }
 
+    /**
+     * Moves the focus for an arrow key; false leaves it to Android (Left and Right in the top bar,
+     * which has its own ends).
+     */
+    private fun navigate(keyCode: Int): Boolean {
+        val focused = currentFocus
+        val bar = topBar.buttons
+        val inBar = focused != null && focused in bar
+        val at = lines.indexOfFirst { focused in it.tiles }
+        if (focused == null || (!inBar && at < 0)) {
+            focusFirst()
+            return true
+        }
+        val next = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (inBar) return false
+                val tiles = lines[at].tiles
+                tiles.getOrNull(tiles.indexOf(focused) + if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> when {
+                inBar -> null
+                at == 0 -> nearest(bar, focused)
+                else -> nearest(lines[at - 1].tiles, focused)
+            }
+            else -> nearest((if (inBar) lines.firstOrNull() else lines.getOrNull(at + 1))?.tiles.orEmpty(), focused)
+        }
+        next?.requestFocus()
+        return true
+    }
+
+    /** The one of [candidates] whose centre is horizontally nearest [from]'s, as on screen now. */
+    private fun nearest(candidates: List<View>, from: View): View? {
+        val x = centre(from)
+        return candidates.minByOrNull { abs(centre(it) - x) }
+    }
+
+    private fun centre(view: View): Float {
+        val at = IntArray(2)
+        view.getLocationOnScreen(at)
+        return at[0] + view.width * view.scaleX / 2 // the location is the grown tile's corner
+    }
+
+    /** The row and the page follow [focused]: the row slides to show it, the page to show the row. */
+    private fun settle(focused: View, animate: Boolean) {
+        if (page.isLayoutRequested) {
+            // Sizes and places are about to change: wait for them.
+            settleAfterLayout = (settleAfterLayout ?: false) || animate
+            return
+        }
+        if (focused in topBar.buttons) {
+            page.slideTo(0, animate)
+            return
+        }
+        val line = lines.firstOrNull { focused in it.tiles } ?: return
+        line.row.reveal(focused, animate)
+        line.placeName(focused)
+        page.slideTo(pageFor(line), animate)
+    }
+
+    /**
+     * Where the page sits for a focused [line]: at the top while the row and its name fit on the
+     * screen that way; otherwise with the row's tiles 246 dp down (one row showing above, about one
+     * below), never past the page's end.
+     */
+    private fun pageFor(line: HomeLine): Int {
+        val top = line.tilesTop
+        if (top + line.row.height + views.dp(HomeSizes.NAME_SPACE) <= page.height) return 0
+        return (top - views.dp(HomeSizes.FOCUSED_ROW)).coerceIn(0, page.most)
+    }
+
     private fun refresh(force: Boolean = false, focus: String? = null) {
         val services = Apps.services(this)
+        // Commercial Break²'s services join Favorites by themselves (spec 5.3), before it's read.
+        Apps.addNewServices(this, services)
+        val getCb2 = services.isEmpty() && !Apps.cb2Installed(this)
         val hidden = Apps.hidden(this)
-        val apps = Apps.installed(this).filter { it.packageName !in hidden }
+        val apps = Apps.appsRowOrder(Apps.installed(this).filter { it.packageName !in hidden })
         val byKey = (services + apps).associateBy { it.key }
         val favorites = Apps.favorites(this).mapNotNull { byKey[it] }
-        val key = favorites.map { "fav|" + it.key + "|" + it.label } + services.map { it.key + "|" + it.label } +
+        val key = listOf("get-cb2|$getCb2") + favorites.map { "fav|" + it.key + "|" + it.label } +
             apps.map { "app|" + it.key + "|" + it.label }
         if (key == shown && !force) return
-        val focused = focus ?: currentFocus?.tag as? String
         shown = key
 
-        rows.removeAllViews()
-        val width = views.dp(TILE_WIDTH)
+        // Where the focus is, to put it back on the same tile, or failing that the same place.
+        val before = currentFocus
+        val old = lines
+        val at = old.indexOfFirst { before in it.tiles }
+        val index = if (at >= 0) old[at].tiles.indexOf(before) else 0
+        val wanted = focus ?: before?.tag as? String
 
-        // Favorites, only once there are some.
-        if (favorites.isNotEmpty()) {
-            val favoritesName = nameLine()
-            rows.addView(heading("Favorites"))
-            rows.addView(row(favorites.map { tile ->
-                views.card(tile, width, { menu.show(tile, favorites) { startMove(tile) } }, named(favoritesName, tile.label))
-            }))
-            rows.addView(favoritesName)
+        rebuilding = true
+        content.removeViews(1, content.childCount - 1)
+        val built = mutableListOf<HomeLine>()
+        fun add(key: String, title: String, cards: (HomeLine) -> List<View>) {
+            val line = HomeLine(this, views, key, title)
+            val tiles = cards(line)
+            if (tiles.isEmpty()) return
+            line.setTiles(tiles)
+            old.firstOrNull { it.key == key }?.let { line.row.startAt(it.row.target) }
+            content.addView(line.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            built += line
+        }
+        val banner = views.dp(HomeSizes.BANNER_WIDTH)
+        topRows.forEach { row -> add("top|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
+
+        // Favorites: "Get Commercial Break²" first while it isn't installed, then the favorites.
+        add(FAVORITES, "Favorites") { line ->
+            val get = if (!getCb2) emptyList() else listOf(
+                views.textCard(listOf("Get Commercial Break²", Apps.CB2_RELEASES), GET_CB2, banner,
+                    line.named("Commercial Break² isn't installed")) {
+                    Toast.makeText(this, "Install Commercial Break² from ${Apps.CB2_RELEASES}", Toast.LENGTH_LONG).show()
+                })
+            get + favorites.map { tile ->
+                views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label))
+            }
         }
 
-        // Commercial Break²'s services.
-        val servicesName = nameLine()
-        rows.addView(heading("Commercial Break²"))
-        val serviceCards = if (services.isEmpty()) {
-            listOf(views.textCard(listOf("Get Commercial Break²", Apps.CB2_RELEASES), GET_CB2, width,
-                named(servicesName, "Commercial Break² isn't installed")) {
-                Toast.makeText(this, "Install Commercial Break² from ${Apps.CB2_RELEASES}", Toast.LENGTH_LONG).show()
-            })
-        } else {
-            services.map { tile -> views.card(tile, width, { menu.show(tile, services) }, named(servicesName, tile.label)) }
+        // Apps: TV apps as banners, phone apps as squares with their icon, then All apps.
+        add(APPS, "Apps") { line ->
+            val square = views.dp(HomeSizes.SQUARE)
+            apps.map { tile ->
+                if (tile.tv) {
+                    views.card(tile, banner, { menu.show(tile, apps) }, line.named(tile.label))
+                } else {
+                    views.iconCard(tile.icon, tile.label, tile.key, square, square, { menu.show(tile, apps) },
+                        line.named(tile.label), iconSize = views.dp(48)) { views.launch(tile.intent, tile.label) }
+                }
+            } + allAppsTile(line)
         }
-        firstTile = serviceCards.first()
-        rows.addView(row(serviceCards))
-        rows.addView(servicesName)
+        bottomRows.forEach { row -> add("bottom|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
-        // Apps: TV apps as banners, apps with only a phone-style entry as their icon and name.
-        if (apps.isNotEmpty()) {
-            val appsName = nameLine()
-            rows.addView(heading("Apps"))
-            rows.addView(row(apps.map { tile -> views.card(tile, width, { menu.show(tile, apps) }, named(appsName, tile.label)) }))
-            rows.addView(appsName)
+        lines = built
+        val favoritesLine = built.firstOrNull { it.key == FAVORITES }
+        firstTile = (favoritesLine ?: built.firstOrNull { it.key == APPS })?.tiles?.firstOrNull()
+        rebuilding = false
+
+        val again = when {
+            before != null && before in topBar.buttons -> before
+            at >= 0 -> sameTile(old, at, index, wanted)
+            wanted != null -> built.flatMap { it.tiles }.firstOrNull { it.tag == wanted }
+            else -> null
         }
-
-        // A favorite and a service can share a key: the first match (Favorites) gets the focus.
-        val again = focused?.let { rows.findViewWithTag<View>(it) }
         if (again != null) again.requestFocus() else focusFirst()
-        views.moving?.let { rows.findViewWithTag<View>(it) }?.let { views.outline(it, true) }
+        // Placed at once, without sliding: the screen was just rebuilt.
+        settleAfterLayout = false
+        views.moving?.let { moving -> favoritesLine?.tiles?.firstOrNull { it.tag == moving } }?.let { views.outline(it, true) }
+    }
+
+    /**
+     * Where the focus goes after a rebuild, when it was on the [index]th tile of [old]'s [at]th
+     * row: the tile with the [wanted] key in the same row; or the tile that took its place there
+     * (the one before it, if it was the last); or, if the row went, the same place in the row
+     * below (above, if it was the last).
+     */
+    private fun sameTile(old: List<HomeLine>, at: Int, index: Int, wanted: String?): View? {
+        val keys = old.map { it.key }
+        val line = (listOf(keys[at]) + keys.drop(at + 1) + keys.take(at).reversed())
+            .firstNotNullOfOrNull { key -> lines.firstOrNull { it.key == key } } ?: return null
+        if (line.key == keys[at]) line.tiles.firstOrNull { wanted != null && it.tag == wanted }?.let { return it }
+        return line.tiles.getOrNull(index.coerceAtMost(line.tiles.lastIndex))
+    }
+
+    /** The tile at the end of Apps that opens All apps: dark, with a dashed outline. No menu. */
+    private fun allAppsTile(line: HomeLine): View {
+        val face = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_apps); alpha = 0.87f },
+                LinearLayout.LayoutParams(views.dp(28), views.dp(28)))
+            addView(TextView(context).apply {
+                text = "All apps"
+                setTextColor(Color.rgb(0xdd, 0xdd, 0xdd))
+                textSize = 15f
+                setPadding(0, views.dp(5), 0, 0)
+            })
+        }
+        return views.frame(face, ALL_APPS, views.dp(HomeSizes.BANNER_WIDTH), views.dp(HomeSizes.SQUARE), null,
+            line.named("All apps")) {
+            startActivity(Intent(this, AllAppsActivity::class.java))
+        }.apply {
+            (background as GradientDrawable).apply {
+                setColor(Color.rgb(0x23, 0x23, 0x28))
+                setStroke(views.dp(1), Color.rgb(0x4a, 0x4a, 0x52), views.dp(5).toFloat(), views.dp(3).toFloat())
+            }
+        }
     }
 
     /** Starts moving a favorite: Left and Right move it, Select or Back ends the move. */
@@ -218,52 +400,21 @@ class HomeActivity : Activity() {
     private fun endMove() {
         val moving = views.moving ?: return
         views.moving = null
-        rows.findViewWithTag<View>(moving)?.let { views.outline(it, it.hasFocus()) }
+        lines.firstOrNull { it.key == FAVORITES }?.tiles?.firstOrNull { it.tag == moving }?.let { views.outline(it, it.hasFocus()) }
     }
 
+    /** The page and every row back to their start, the focus on the first favorite (or app). */
     private fun focusFirst() {
-        page.scrollTo(0, 0)
-        (firstTile?.parent?.parent as? HorizontalScrollView)?.scrollTo(0, 0)
+        lines.forEach { it.row.slideTo(0, animate = false) }
+        page.slideTo(0, animate = false)
         firstTile?.requestFocus()
     }
 
-    /** The line under a row that shows its focused tile's name. */
-    private fun nameLine() = TextView(this).apply {
-        setTextColor(Color.WHITE)
-        textSize = 18f
-        maxLines = 1
-        setPadding(views.dp(16), 0, 0, views.dp(8))
-        minHeight = views.dp(32)
-    }
-
-    /** A tile's focus listener that shows [name] under its row while it has the focus. */
-    private fun named(line: TextView, name: String): (Boolean) -> Unit = { hasFocus ->
-        if (hasFocus) line.text = name else if (line.text == name) line.text = ""
-    }
-
-    private fun heading(text: String) = TextView(this).apply {
-        this.text = text
-        setTextColor(Color.WHITE)
-        textSize = 20f
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(views.dp(16), views.dp(12), 0, views.dp(4))
-    }
-
-    private fun row(cards: List<View>) = TileViews.Row(this, views.dp(32)).apply {
-        isHorizontalScrollBarEnabled = false
-        clipChildren = false
-        clipToPadding = false
-        // Room for the focused tile to grow without being cut off.
-        setPadding(views.dp(16), views.dp(12), views.dp(16), views.dp(12))
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            clipChildren = false
-            cards.forEach { addView(it) }
-        })
-    }
-
     private companion object {
-        const val TILE_WIDTH = 164
+        const val FAVORITES = "favorites"
+        const val APPS = "apps"
         const val GET_CB2 = "get-cb2"
+        const val ALL_APPS = "all-apps"
+        val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
     }
 }

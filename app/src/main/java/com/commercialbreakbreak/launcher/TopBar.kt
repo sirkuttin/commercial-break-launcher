@@ -56,15 +56,15 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
         view = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            // Room all round for a focused button to grow; the page below scrolls under nothing.
-            setPadding(views.dp(48), views.dp(24), views.dp(48), views.dp(8))
+            // The screen's margins at the sides; the buttons 12 dp from the top (spec section 3).
+            setPadding(views.dp(46), views.dp(12), views.dp(46), 0)
             // The focused button grows past its place: draw it whole.
             clipChildren = false
             clipToPadding = false
             if (search != null) {
                 addView(button(R.drawable.ic_mic, "Search") { views.launch(search, "Search") }, buttonPlace(first = true))
             }
-            addView(button(R.drawable.ic_apps, "All apps", iconSize = 22) {
+            addView(button(R.drawable.ic_apps, "All apps", iconSize = 20) {
                 activity.startActivity(Intent(activity, AllAppsActivity::class.java))
             }, buttonPlace(first = search == null))
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
@@ -83,7 +83,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
                 addView(bell, buttonPlace())
             }
             addView(FrameLayout(context).apply {
-                addView(network, FrameLayout.LayoutParams(views.dp(28), views.dp(28), Gravity.CENTER))
+                addView(network, FrameLayout.LayoutParams(views.dp(26), views.dp(26), Gravity.CENTER))
                 addView(offline.apply {
                     text = "Offline"
                     setTextColor(Color.WHITE)
@@ -99,7 +99,9 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
                 format12Hour = "h:mm"
                 format24Hour = "H:mm"
                 setTextColor(Color.WHITE)
-                textSize = 30f
+                textSize = 32f
+                // As tall as its digits, so it centres with the buttons instead of pushing them down.
+                includeFontPadding = false
             }, gap())
         }
     }
@@ -108,11 +110,16 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
         // Left from the first button and Right from the last go nowhere: otherwise Android looks
         // for anything further that way and jumps down into a row (the half-shown tile at a row's
         // end, past the gear).
-        val buttons = (0 until view.childCount).map { view.getChildAt(it) }.filter { it.isFocusable }
         buttons.forEach { it.id = View.generateViewId() }
         buttons.firstOrNull()?.let { it.nextFocusLeftId = it.id }
         buttons.lastOrNull()?.let { it.nextFocusRightId = it.id }
     }
+
+    /**
+     * The buttons, left to right: Up from the home screen's first row goes to the nearest one, and
+     * Down from any of them to the first row (HomeActivity moves the focus, not Android).
+     */
+    val buttons: List<View> get() = (0 until view.childCount).map { view.getChildAt(it) }.filter { it.isFocusable }
 
     /** Listens for the network and notifications while the home screen is showing. */
     fun start() {
@@ -172,7 +179,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** A round icon button that grows and gets an outline when focused. */
-    private fun button(icon: Int, name: String, iconSize: Int = 28, onClick: () -> Unit): View = FrameLayout(activity).apply {
+    private fun button(icon: Int, name: String, iconSize: Int = 24, onClick: () -> Unit): View = FrameLayout(activity).apply {
         isFocusable = true
         contentDescription = name
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Look.CARD) }
@@ -186,15 +193,16 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
         }
     }
 
-    /** A button's size and its gap from what's before it. */
-    private fun buttonPlace(first: Boolean = false) = LinearLayout.LayoutParams(views.dp(52), views.dp(52))
-        .apply { if (!first) marginStart = views.dp(20) }
+    /** A button's size (44 dp, spec section 3) and its gap from what's before it. */
+    private fun buttonPlace(first: Boolean = false) = LinearLayout.LayoutParams(views.dp(44), views.dp(44))
+        .apply { if (!first) marginStart = views.dp(GAP) }
 
     private fun gap() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        .apply { marginStart = views.dp(20) }
+        .apply { marginStart = views.dp(GAP) }
 
     private companion object {
         const val TAG = "TopBar"
+        const val GAP = 12 // dp between buttons, as between tiles
         const val NOTIFICATIONS_PANEL = "com.android.tv.action.OPEN_NOTIFICATIONS_PANEL"
         const val GLOBAL_SEARCH = "android.search.action.GLOBAL_SEARCH"
         val NOTIFICATIONS: Uri = Uri.parse("content://com.android.tv.notifications.NotificationContentProvider/notifications")
