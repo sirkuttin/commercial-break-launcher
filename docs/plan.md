@@ -1,6 +1,6 @@
 # Commercial Break Launcher: plan
 
-Informal on purpose: a few milestones, done slowly and properly, one at a time. Smaller items live in the [backlog](backlog.md).
+Informal on purpose: a few milestones, done slowly and properly, one at a time. Smaller items live in the backlog: [GitHub Issues](https://github.com/sirkuttin/commercial-break-launcher/issues), one milestone per step below.
 
 ## The idea
 
@@ -38,7 +38,7 @@ The reason to use this launcher. From a fresh TV to ad-free TV in as few presses
 
 - The launcher's own release key (kept like Commercial Break²'s: outside the repo) and signed release builds.
 - Self-updating from GitHub releases, as Commercial Break² does.
-- A GitHub repository, a guide with screenshots, release notes.
+- A guide with screenshots, release notes (the GitHub repository exists, private).
 
 ### Later (not planned yet)
 
@@ -47,4 +47,3 @@ Ideas to come back to after milestone 3, in no order: content rows ("continue wa
 ## Open questions
 
 1. **More test devices:** for now everything is tested on the Shield; the onn 4K Pro belongs to Commercial Break² development. When testing elsewhere becomes essential (first: the Home button on Google TV and Fire TV, milestone 1), we'll ask for a Google TV target (later possibly the onn) and a Fire TV (Fire OS 7 and 8 behave differently around third-party launchers).
-2. **Where the backlog lives once there's a GitHub repo:** stay in [backlog.md](backlog.md), or move to GitHub Issues.

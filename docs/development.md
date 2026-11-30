@@ -1,6 +1,6 @@
 # Commercial Break Launcher: development
 
-How the launcher works and how to build it. Where it's going: the [plan](plan.md) and the [backlog](backlog.md).
+How the launcher works and how to build it. Where it's going: the [plan](plan.md) and the [backlog](https://github.com/sirkuttin/commercial-break-launcher/issues).
 
 ## How it works
 

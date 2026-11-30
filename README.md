@@ -2,7 +2,7 @@
 
 **A home screen for Android TV, Google TV and Fire TV, built around [Commercial Break²](https://github.com/sirkuttin/commercial-break-break): ad-free streaming apps first, your other apps below.**
 
-Early days: the launcher shows two rows, Commercial Break²'s services (Tubi, YouTube, Pluto TV, Paramount+) and the apps installed on the TV. Where it's going is in the [plan](docs/plan.md) and the [backlog](docs/backlog.md).
+Early days: the launcher shows two rows, Commercial Break²'s services (Tubi, YouTube, Pluto TV, Paramount+) and the apps installed on the TV. Where it's going is in the [plan](docs/plan.md) and the [backlog](https://github.com/sirkuttin/commercial-break-launcher/issues).
 
 ## Try it
 
