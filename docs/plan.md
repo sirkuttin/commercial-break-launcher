@@ -1,6 +1,6 @@
 # Commercial Break Launcher: plan
 
-Informal on purpose: a few milestones, done slowly and properly, one at a time. Smaller items live in the backlog: [GitHub Issues](https://github.com/sirkuttin/commercial-break-launcher/issues), one milestone per step below.
+Informal on purpose: a few milestones, done slowly and properly, one at a time. Each feature is a card in the [backlog](backlog.md), decided a few at a time.
 
 ## The idea
 
