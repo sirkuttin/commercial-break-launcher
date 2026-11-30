@@ -27,9 +27,12 @@ interface HomeRow {
     fun stop() {}
 }
 
-/** The rows the home screen shows above Favorites and below Apps, in order. */
+/**
+ * The rows the home screen shows above Favorites and below Apps, in order. Each call makes new
+ * rows, so ask once (in onCreate) and keep them.
+ */
 object HomeRows {
-    fun top(activity: Activity): List<HomeRow> = emptyList()
+    fun top(activity: Activity): List<HomeRow> = listOf(NowPlayingRow(activity))
 
-    fun bottom(activity: Activity): List<HomeRow> = emptyList()
+    fun bottom(activity: Activity): List<HomeRow> = listOf(TvShortcuts(activity))
 }
