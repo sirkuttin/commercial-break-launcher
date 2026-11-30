@@ -24,7 +24,9 @@ object HomeSizes {
     const val SQUARE = 92 // phone apps (and Inputs, TV shortcuts) are 92 × 92
     const val GAP = 12 // between tiles
     const val TITLE_SPACE = 30 // from a row title's top to its tiles
-    const val NAME_SPACE = 32 // under the tiles, for the focused tile's name
+    // Under the tiles, for the focused tile's name. The spec says 32, which put the name right on
+    // the next row's title; the owner agreed to 16 more on the Shield (2026-11-30).
+    const val NAME_SPACE = 48
     const val NAME_DROP = 10 // from the tile's bottom to its name
     const val FIRST_TITLE = 145 // the first row title's top, with the page at the top ("rows lower")
     const val FOCUSED_ROW = 246 // where the focused row's tiles sit once the page has to move
