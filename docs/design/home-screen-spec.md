@@ -31,7 +31,8 @@ Reversed earlier decisions: the Commercial Break² row (it existed "always"); th
 ## 2. The screen at a glance
 
 ```
- [mic] [all apps]                                  [bell 2] [wifi] [gear]  12:13
+ [mic] [all apps]                                  [bell] [wifi] [gear]  12:13
+ [ message bar, only when there's something to say: update, failure, offline ]
                          (space)
  Now playing                                    ← only while something plays
  [ Pandora art | Golden Hour / The Lanterns ][Pause][Next]
@@ -79,7 +80,7 @@ Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. Th
 - **Up / Down:** to the row above or below, onto the tile whose centre is nearest horizontally. Up from the first row goes to the top bar (nearest button); Down from the top bar goes to the first row.
 - **Rows slide sideways** only as far as needed for the focused tile to show whole (as today).
 - **The page scrolls up and down:** at the top, the first row title is 145 dp down. While the focused row and its name fit on the screen with the page at the top, the page stays at the top. Otherwise the page moves so the focused row's tiles sit **246 dp** from the top of the screen (one row visible above, about one below), never past the end of the page. Smooth, about 200 ms.
-- **Home:** page to the top, focus on the **first favorite** (or the first app if there are no favorites). Same after the TV wakes from sleep (today's rule, with "first CB² service" replaced by "first favorite").
+- **Home:** page to the top, focus on the **first favorite** (with no favorites: the first tile of the first row under Now playing). The focus never lands on the message bar or Now playing by itself. Same after the TV wakes from sleep (today's rule, with "first CB² service" replaced by "first favorite").
 - **Back on the home screen:** if the focus isn't on the first favorite, go there and scroll to the top. If it already is, nothing. **Hold Back:** the TV's Settings panel (unchanged).
 - **Back from an app:** focus on the tile that opened it, page scrolled so it shows.
 - **When a tile disappears** (hidden, uninstalled, removed from favorites, Continue watching item removed, Now playing ends): focus goes to the tile that took its place, or the one before it if it was the last; if the whole row went, to the same position in the row below (or above if it was the last row).
@@ -91,7 +92,7 @@ Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. Th
 
 ### 5.1 Top bar (unchanged)
 
-Left: Search (mic), All apps (grid). Right: notifications bell with count, network symbol (offline symbol when there's no network), gear, clock. Built as today (`TopBar.kt`), including the new rule that Left from the first button and Right from the last go nowhere.
+Left: Search (mic), All apps (grid). Right: notifications bell (no count: Android keeps the number to the TV's own apps), network symbol (red and crossed out when there's no network), gear, clock. Built as today (`TopBar.kt`), including the new rule that Left from the first button and Right from the last go nowhere.
 
 ### 5.2 Now playing
 
@@ -122,6 +123,10 @@ Left: Search (mic), All apps (grid). Right: notifications bell with count, netwo
 - When the two apps' written agreement exists (milestone-2 card "A written agreement between the two apps"), "services" means the services the user **chose** in Commercial Break², not every TV service CB² has. Until then, every TV service (today's rule in `Apps.kt`).
 
 **Moving a favorite:** as today (menu, Move, Left/Right, Select or Back to put it down, yellow outline meanwhile).
+
+**When Commercial Break² isn't installed:** Favorites starts with a **Get Commercial Break²** tile (164 × 92): dark grey (#1D1D22 to #3A3A42), a yellow download arrow, "Get Commercial Break²" in 13.5 sp bold, "Ad-free streaming" in 10.5 sp under it, and the white CB² pill in the top-right corner. It has no menu and can't be moved or removed; it goes away when CB² is installed. Select starts the install (section 7.1).
+
+**A service Commercial Break² no longer has** (still in Favorites, but CB² dropped it in an update): the tile stays where it is, its banner greyed (grayscale, 30% opacity) with a black pill across the bottom: "Not in Commercial Break² any more". Select opens a side panel: title = the service's name; text "Commercial Break² doesn't have this service any more. It may have been removed in an update."; items **Remove from favorites** and **Keep it for now**. (Different from CB² being uninstalled: then the services simply aren't shown, see above.)
 
 ### 5.4 Continue watching (from Commercial Break² only)
 
@@ -208,12 +213,23 @@ Back returns to the home screen, focus on whatever opened All apps (the top-bar 
 ### 5.11 Settings (the gear)
 
 The side panel as today, items in this order, each shown only when it applies:
-1. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
-2. **Show what's playing**, while the launcher doesn't have notification access (5.2).
+1. **Show what's playing**, while the launcher doesn't have notification access (5.2 and 7.6).
+2. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
 3. **Hidden apps**, while any app is hidden (as today).
 4. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
 5. **TV settings**.
 6. The launcher's version.
+
+### 5.12 The message bar
+
+One place for everything the launcher needs to tell you: a bar in the space between the top bar and the first row (the space "rows lower" made), 868 dp wide (margin to margin), 50 dp high, at 75 dp from the top, corners 8. Left: a 22 dp icon; then the message in 15 sp; right: at most two pill buttons (118 × 32 dp, 14 sp), the focused one white with dark text.
+
+- **Normal** (blue-grey #26303F, blue icon): updates.
+- **Trouble** (brown #3B2B1D, orange icon): failures, no internet.
+- Only one message at a time; the newer one replaces the older.
+- The focus never moves to the bar by itself; Up from the first row reaches its buttons; Down from them goes to the first row. The bar doesn't move the rows (they start 145 dp down either way).
+- A bar with a progress bar (a download) has no buttons.
+- Each message, its buttons and when it goes away are in section 7.
 
 ---
 
@@ -231,22 +247,62 @@ The side panel as today, items in this order, each shown only when it applies:
 10. **Sleep:** hold Back → Select (Sleep now) → the TV sleeps → any key → home, focus on the first favorite. Or TV shortcuts → Sleep now (5.7).
 11. **Commercial Break² adds a service:** CB² updates with a new TV service → the launcher notices (package update broadcast, as it already listens) → the service appears at the end of Favorites.
 12. **App installed or removed while the home screen shows:** Apps updates in place (new app in its group, A to Z); the focus doesn't jump.
+13. **New TV: install Commercial Break², choose services, back home** (7.1), **a failed download** (7.2), **an update** (7.3), **a too-old Commercial Break²** (7.4), **no internet** (7.5), **switching on Now playing** (7.6), **a dropped service** (5.3), **no favorites** (7.7): see section 7.
 
 ---
 
-## 7. States not designed yet (interim rules; ask the owner before shipping)
+## 7. Other situations
 
-The owner hasn't seen these screens yet. Until the designer draws them, build these plain versions:
+Designed 2026-11-30 at the owner's request ("draw all the things"); pictures `outputs/design/mockups/w01…w17`, playable in the prototype with the S key. The owner asked for them but hasn't commented on each yet; show them the built versions. They cover the approved milestone-2 cards "Install Commercial Break² from the home screen", "First-time service choice, then straight back home", "Commercial Break² updates on the home screen" and "Every failure says what happened and what to do". **Where those cards say "the Commercial Break² row", read Favorites.**
 
-| State | Interim behaviour |
-|---|---|
-| Commercial Break² not installed | Favorites starts with a "Get Commercial Break²" tile (164 × 92, CB²'s style). Select: today's behaviour (where to get it); the milestone-2 card "Install Commercial Break² from the home screen" replaces it with a real install. No Continue watching. |
-| Commercial Break² too old for the agreement | Services as today (the guess in `Apps.kt`); no Continue watching. |
-| No network | Offline symbol in the top bar (exists). Continue watching keeps showing what CB² last shared. |
-| No favorites at all (all removed) | No Favorites row; Home and Back go to the first app. |
-| Commercial Break² update available | Not on the home screen yet (milestone-2 card "Commercial Break² updates on the home screen"). |
+### 7.1 A new TV: installing Commercial Break²
 
-Note for whoever plans milestone 2: the cards "Install Commercial Break² from the home screen" and "First-time service choice" in the backlog say "the Commercial Break² row". With that row gone, they mean **Favorites**: the "Get Commercial Break²" tile sits in Favorites, and the services you choose land in Favorites.
+1. **First start without CB²** (w01): Favorites holds only the Get Commercial Break² tile, focused. No Continue watching. Apps and TV shortcuts as usual.
+2. **Select it, the first time** (w02), if the TV doesn't yet let the launcher install apps (`PackageManager.canRequestPackageInstalls()` is false): a side panel, title "Install Commercial Break²", text: "This TV only installs apps from the Play Store unless you allow others. Next: in the list that opens, switch on **Commercial Break Launcher**, then press Back. The download starts by itself." Items: **Open the setting** (`Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for our package; on Fire TV the switch is under Developer options, so there the text names that place) and **Not now**. When the user comes back and it's allowed, the download starts by itself; if it still isn't allowed, nothing happens (the tile stays).
+3. **Downloading** (w03): the tile's small line becomes "Downloading… 60%" with a 4 dp yellow progress bar along its bottom. The user can move around and use other apps meanwhile; Select on the tile does nothing while it downloads.
+4. **Android's question** (w04): the system's own "Do you want to install this app?" (we don't draw it). Cancel → toast "Install cancelled. Select Get Commercial Break² to try again." and the tile is back to normal.
+5. **Commercial Break²'s own setup** (w05): CB² opens on its welcome and "Which services do you use?" screens; its third step ("Add them to your home screen?") is skipped (the CB² side of the card).
+6. **Back home** (w06): the services ticked are at the front of Favorites in CB²'s order, the first one focused; toast "Done. Your Commercial Break² services are in Favorites." Services not ticked aren't added (and aren't marked seen, so ticking them later in CB² adds them). Continue watching appears once there's something in it.
+
+### 7.2 The download fails
+
+(w07) The tile goes back to normal and the message bar (trouble) says what happened, with one button:
+
+| What went wrong | Message | Button |
+|---|---|---|
+| No network or GitHub unreachable | "Couldn't reach GitHub to download Commercial Break². Check the TV's internet connection." | Try again |
+| Download broken or not really CB² | "The download didn't check out, so it wasn't installed." | Try again |
+| The TV refused the install | "The TV didn't allow the install." | Open settings |
+| Installed from a different copy (signature clash) | "Your Commercial Break² was installed from a different copy; uninstall it first." | Uninstall |
+| Android older than 8 | "Commercial Break² needs Android 8 or newer." | (none; the bar has a Close button) |
+
+The bar goes away when the button's action succeeds, or with Close / after the next successful install.
+
+### 7.3 A Commercial Break² update is out
+
+1. (w08) Message bar (normal), download icon: "Commercial Break² 0.9.2 is available." Buttons **Update** and **Later**. Checked against GitHub at most once a day. Later: toast "OK. It'll ask again tomorrow." and the bar goes for a day.
+2. (w09) Update: the bar shows "Downloading Commercial Break² 0.9.2…" with a progress bar (260 × 4 dp) and no buttons.
+3. Android asks once ("Do you want to install an update to this existing app?"). Update → toast "Commercial Break² is up to date." and the bar goes. Cancel → toast "Update cancelled. It'll ask again tomorrow."
+4. Failures use the same messages as 7.2.
+5. If CB² updates itself first, the bar goes away (the launcher sees the new version).
+
+### 7.4 Commercial Break² too old
+
+(w10) The installed CB² is older than the written agreement needs: the services still work (today's guess), Continue watching is missing, and the message bar (normal), info icon, says "This Commercial Break² (0.8.4) is too old for Continue watching." with **Update** (the same flow as 7.3).
+
+### 7.5 No internet
+
+(w11) The network symbol in the top bar turns red (#FF8A7A) and crossed out; the message bar (trouble), crossed-out symbol: "No internet. Streaming services won't load until the TV is back online." Button **Network settings** (`Settings.ACTION_WIFI_SETTINGS`, or the TV's network settings). The bar goes by itself when the network returns. Everything else works (Continue watching shows what CB² last shared; Now playing may continue).
+
+### 7.6 Switching on Now playing
+
+1. (w15) While the launcher has no notification access, **Show what's playing** is the first item in the gear's Settings ("Lets the home screen show music and videos playing in the background").
+2. (w16) Select: a side panel, title "Show what's playing", text: "To show the music or video playing in the background, the TV needs to let the launcher see which app is playing. Next: in the list that opens, switch on **Commercial Break Launcher**, then press Back." Items **Open the setting** (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`) and **Not now**. Coming back with access granted: toast "Now playing is on. It shows whenever something plays."; the item leaves Settings.
+3. (w17) On a TV where that settings screen doesn't exist (the intent doesn't resolve): the same panel says "This TV hides the switch that allows it. It can be turned on once from a computer, with this command:" and shows `adb shell cmd notification allow_listener com.commercialbreakbreak.launcher/.NowPlayingListener` in a dark box; one item, **OK**.
+
+### 7.7 No favorites
+
+(w14) All favorites removed (and CB² services removed too): no Favorites row. Home, Back and waking up go to the first tile of the first row under Now playing (Continue watching if it has something, else Apps).
 
 ---
 
@@ -268,7 +324,8 @@ Note for whoever plans milestone 2: the cards "Install Commercial Break² from t
 - `SettingsActivity`: "Commercial Break² services" and "Show what's playing" items.
 - `Apps`: a "seen services" set; the auto-add; groups for the Apps row; `FLAG_SYSTEM` check.
 - Manifest: `NowPlayingListener` (notification listener service) for Now playing.
-- `TopBar`: unchanged.
+- `TopBar`: the network symbol's red crossed-out state (7.5).
+- A message bar view (5.12) under the top bar, used by updates, failures and no internet.
 
 ---
 
@@ -288,7 +345,7 @@ Note for whoever plans milestone 2: the cards "Install Commercial Break² from t
 3. **Now playing** (milestone 1 or later): the card, the permission item in Settings. *Small to medium.*
 4. **Continue watching from Commercial Break²** (milestone 2, after "A written agreement between the two apps"): the row and its menu; the CB² side in its own repo. *Medium.*
 5. **Inputs** (later; needs a TV set): the row and the Inputs shortcut. *Medium.*
-6. **The unusual states** (section 7): the designer draws them first.
+6. The situations in section 7 go with the cards they belong to: 7.1 to 7.4 with the milestone-2 Commercial Break² cards (already approved), 7.5 and the message bar with card 1, 7.6 with Now playing, 7.7 with card 1.
 
 ---
 
