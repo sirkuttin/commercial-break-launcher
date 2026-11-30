@@ -206,6 +206,10 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
             if (playing) c.transportControls.pause() else c.transportControls.play()
             // At once, not when the app reports it (the session's callback then agrees).
             playPause?.let { showPlayPause(it, !playing) }
+            // A Commercial Break² video can't play hidden behind the launcher, and Android won't let
+            // CB² bring its own screen back from the background (tried on the Shield): the
+            // launcher, in front, opens it, so Play means watching it again.
+            if (!playing && isVideo(c)) open(views, c, App(c.packageName))
         }
         showPlayPause(square, isPlaying(controller.playbackState))
         playPause = square
@@ -213,12 +217,17 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
 
         if (canSkip(controller.playbackState)) {
             cards += SquareTile(activity, views, "nowplaying|next", R.drawable.ic_skip_next, "Next", named) {
-                current?.transportControls?.skipToNext()
+                val c = current ?: return@SquareTile
+                c.transportControls.skipToNext()
+                if (isVideo(c)) open(views, c, App(c.packageName))
             }.view
         }
         if (duration(metadata) > 0) showProgress()
         return cards
     }
+
+    /** A session whose app shows video on screen (Commercial Break²'s services): Play opens it. */
+    private fun isVideo(controller: MediaController) = controller.packageName == Apps.CB2
 
     /** The wide card: the artwork (or the app's banner or icon), the title, artist and app. */
     private fun card(views: TileViews, controller: MediaController, app: App, named: (String) -> (Boolean) -> Unit): View {
