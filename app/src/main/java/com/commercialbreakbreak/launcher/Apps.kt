@@ -181,15 +181,16 @@ object Apps {
     /**
      * Every app with a launcher entry, by name, one tile per app. An app's TV-style entry
      * (LEANBACK_LAUNCHER) is used if it has one; apps with only a phone-style one (LAUNCHER, as
-     * many have on Fire TV) are included too, marked as such. Left out: this launcher, Commercial
-     * Break² (its services have their own row; its settings are reached from Settings, see
-     * [cb2Settings]) and the TV's Settings app (Settings links to it).
+     * many have on Fire TV) are included too, marked as such. Left out: this launcher and the TV's
+     * Settings app (Settings links to it). Commercial Break² itself (its picker) is in: its services
+     * are in Favorites, but its own screen is where "Check for updates" and the rest live, and the
+     * owner looks for it among the apps (2026-11-30).
      */
     fun installed(context: Context): List<Tile> {
         val pm = context.packageManager
         val tiles = LinkedHashMap<String, Tile>()
         val settings = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
-        val leftOut = setOfNotNull(context.packageName, CB2, settings)
+        val leftOut = setOfNotNull(context.packageName, settings)
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
             val query = Intent(Intent.ACTION_MAIN).addCategory(category)
             for (resolved in pm.queryIntentActivities(query, 0)) {
