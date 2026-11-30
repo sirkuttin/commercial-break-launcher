@@ -16,6 +16,9 @@
         </intent>
     </queries>
 
+    <!-- The app menu's Uninstall (Android 9+ asks for this before showing the uninstall prompt). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -50,5 +53,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Settings, from the home screen's gear: the launcher's, Commercial Break²'s and the TV's. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
     </application>
 </manifest>

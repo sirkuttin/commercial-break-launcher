@@ -4,8 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.provider.Settings
 
 /** Something the home screen shows as a tile: a Commercial Break² service or an installed app. */
 class Tile(
@@ -16,7 +18,11 @@ class Tile(
     val icon: Drawable,
     /** How it's opened: a service's activity directly, an app through its launcher entry. */
     val intent: Intent,
-)
+    /** Not part of the system image, so it can be uninstalled. */
+    val removable: Boolean,
+) {
+    val packageName: String get() = component.packageName
+}
 
 /** Finds the tiles: Commercial Break²'s services and the apps installed on the TV. */
 object Apps {
@@ -48,16 +54,20 @@ object Apps {
     /**
      * Every app with a launcher entry, by name, one tile per app. An app's TV-style entry
      * (LEANBACK_LAUNCHER) is used if it has one; apps with only a phone-style one (LAUNCHER, as
-     * many have on Fire TV) are included too. This launcher itself is left out.
+     * many have on Fire TV) are included too. Left out: this launcher, and Commercial Break², whose
+     * own entry is the "Commercial Break² settings" tile in the services row instead (see [cb2Settings]),
+     * and the TV's Settings app, which is the Settings tile at the end of the Apps row.
      */
     fun installed(context: Context): List<Tile> {
         val pm = context.packageManager
         val tiles = LinkedHashMap<String, Tile>()
+        val settings = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
+        val leftOut = setOfNotNull(context.packageName, CB2, settings)
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
             val query = Intent(Intent.ACTION_MAIN).addCategory(category)
             for (resolved in pm.queryIntentActivities(query, 0)) {
                 val activity = resolved.activityInfo
-                if (activity.packageName == context.packageName || activity.packageName in tiles) continue
+                if (activity.packageName in leftOut || activity.packageName in tiles) continue
                 val intent = Intent(Intent.ACTION_MAIN).addCategory(category)
                     .setComponent(ComponentName(activity.packageName, activity.name))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
@@ -67,11 +77,34 @@ object Apps {
         return tiles.values.sortedBy { it.label.lowercase() }
     }
 
+    /**
+     * Commercial Break²'s own entry (its picker, which holds its Settings, controller settings and
+     * updates), for the tile at the end of the services row. Null if CB² isn't installed.
+     */
+    fun cb2Settings(context: Context): Intent? =
+        (context.packageManager.getLeanbackLaunchIntentForPackage(CB2)
+            ?: context.packageManager.getLaunchIntentForPackage(CB2))
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** The packages hidden from the Apps row (see the app menu's Hide). */
+    fun hidden(context: Context): Set<String> =
+        prefs(context).getStringSet(HIDDEN, null).orEmpty()
+
+    fun setHidden(context: Context, packageName: String, hide: Boolean) {
+        val now = hidden(context).toMutableSet().apply { if (hide) add(packageName) else remove(packageName) }
+        prefs(context).edit().putStringSet(HIDDEN, now).apply()
+    }
+
+    private const val HIDDEN = "hidden"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+
     private fun tile(pm: PackageManager, activity: ActivityInfo, intent: Intent) = Tile(
         component = intent.component!!,
         label = activity.loadLabel(pm).toString(),
         banner = activity.loadBanner(pm) ?: activity.applicationInfo.loadBanner(pm),
         icon = activity.loadIcon(pm),
         intent = intent,
+        removable = activity.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
     )
 }
