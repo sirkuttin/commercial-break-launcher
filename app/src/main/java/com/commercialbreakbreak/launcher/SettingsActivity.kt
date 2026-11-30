@@ -57,8 +57,19 @@ class SettingsActivity : Activity() {
             list.addView(item("Commercial Break² services", "${missing.size} not in Favorites") { addServices(missing) })
         }
 
-        // "Show what's playing" (home-screen spec 5.11, item 2) goes here, between Commercial
-        // Break² services and Hidden apps, while the launcher has no notification access.
+        // Show what's playing (home-screen spec 5.2): while the launcher has no notification
+        // access, without which the Now playing row never shows. Some TVs hide the switch; then
+        // the item says how to turn it on from a computer instead.
+        if (!NowPlaying.hasAccess(this)) {
+            val access = NowPlaying.accessIntent(this)
+            list.addView(if (access != null) {
+                item("Show what's playing", "Lets the home screen show music and videos playing in the background") {
+                    launch(access, "notification access")
+                }
+            } else {
+                item("Show what's playing", "This TV hides that switch. It can be turned on from a computer: ${NowPlaying.ADB_COMMAND}") {}
+            })
+        }
 
         val hidden = Apps.hidden(this)
         val hiddenApps = Apps.installed(this).filter { it.packageName in hidden }
