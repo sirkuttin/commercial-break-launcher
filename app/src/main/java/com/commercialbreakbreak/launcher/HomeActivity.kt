@@ -61,6 +61,7 @@ class HomeActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var page: HomePage
     private lateinit var topRows: List<HomeRow>
+    private lateinit var middleRows: List<HomeRow>
     private lateinit var bottomRows: List<HomeRow>
     private var lines: List<HomeLine> = emptyList() // the rows on screen, top to bottom
     private var shown: List<String>? = null // the tiles on screen, to rebuild only on a change
@@ -98,8 +99,9 @@ class HomeActivity : Activity() {
         }
         topBar.online = { online -> showOnline(online) }
         topRows = HomeRows.top(this)
+        middleRows = HomeRows.middle(this)
         bottomRows = HomeRows.bottom(this)
-        (topRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
+        (topRows + middleRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
 
         // The top bar scrolls away with the page; the first row title is 145 dp down. The message
         // bar shares that space, so showing or hiding it never moves the rows.
@@ -149,7 +151,7 @@ class HomeActivity : Activity() {
         }
         registerReceiver(packagesChanged, filter)
         topBar.start()
-        (topRows + bottomRows).forEach { it.start() }
+        (topRows + middleRows + bottomRows).forEach { it.start() }
         flows.start()
         if (slept) {
             slept = false
@@ -182,7 +184,7 @@ class HomeActivity : Activity() {
     override fun onStop() {
         unregisterReceiver(packagesChanged)
         topBar.stop()
-        (topRows + bottomRows).forEach { it.stop() }
+        (topRows + middleRows + bottomRows).forEach { it.stop() }
         flows.stop()
         endMove()
         backDown = false
@@ -338,6 +340,7 @@ class HomeActivity : Activity() {
         if (cb2.setUp) Apps.addNewServices(this, cb2.chosen)
         Apps.rememberServices(this, services)
         flows.updateBar(cb2)
+        middleRows.forEach { it.load(cb2) }
         val getCb2 = !cb2.installed
         // Before CB²'s first-time choice (agreement, set_up = 0): its services show at the front of
         // Favorites without being added; Select runs its setup first (see Cb2Flows.serviceSelected).
@@ -353,7 +356,7 @@ class HomeActivity : Activity() {
         val favorites = favoriteKeys.mapNotNull { byKey[it] }
         val key = listOf("get-cb2|$getCb2") + provisional.map { "new|" + it.key } +
             favoriteKeys.map { k -> byKey[k]?.let { "fav|" + k + "|" + it.label } ?: ("gone|" + k + "|" + Apps.lastLabel(this, k)) } +
-            apps.map { "app|" + it.key + "|" + it.label }
+            apps.map { "app|" + it.key + "|" + it.label } + middleRows.map { "row|" + it.title + "|" + it.key }
         if (key == shown && !force) return
         shown = key
 
@@ -401,6 +404,9 @@ class HomeActivity : Activity() {
                 }
             }
         }
+
+        // Continue watching, from Commercial Break² (spec 5.4): only while it has something.
+        middleRows.forEach { row -> add("middle|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
         // Apps: TV apps as banners, phone apps as squares with their icon, then All apps.
         add(APPS, "Apps") { line ->

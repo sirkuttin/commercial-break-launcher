@@ -39,6 +39,23 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 
 - **Video only while it's on screen** (2026-11-30): a CB² video's session is active only while the video is visible, full screen or in its picture-in-picture window. Home moves a playing video into the window (unless the user turned that off), so the session stays and keeps playing; when the window closes, or the video was left without one, the session ends and the launcher's card goes. A stopped video is Continue watching's, later. One CB² video at a time: opening another service or video closes the old window.
 
+## 7. Continue watching (contract 2, proposed: CB² doesn't provide it yet)
+
+- Application meta-data `com.commercialbreakbreak.contract` = `2` (CB² then also keeps everything in sections 1 to 6). With contract 1 or less the launcher shows no Continue watching row.
+- `content://com.commercialbreakbreak.app.launcher/continue` (same provider, same rules: exported, no permission, read-only): what the user was watching in CB²'s services, newest first, one row per title or video, at most about 20 (the launcher shows 10). Columns:
+  - `id` (String: stable and unique per title or video; the launcher remembers removals by it)
+  - `service` (String: `tubi`, …)
+  - `title` (String: the show or video; for an episode, the show's name and the episode, as CB² would say it)
+  - `picture` (String, may be null: an `https://` address or a `content://` URI the launcher can open; the launcher scales it)
+  - `position_ms` (Long: where the user left off) and `duration_ms` (Long: 0 when live or unknown)
+  - `live` (Int 1/0: a live channel; no progress bar, "Live")
+  - `last_watched` (Long: epoch ms)
+  - `intent` (String: an intent URI, `Intent.toUri(Intent.URI_INTENT_SCHEME)`, that opens CB² on this item where it was left). The launcher only starts it if its component is in CB²'s package.
+- CB² leaves out what was finished (say, the last minute of a title) and what it can't resume.
+- CB² calls `contentResolver.notifyChange(uri, null)` on `/continue` whenever the list changes (a video starts, stops, finishes or progresses; once a minute while playing is enough).
+- **Removal is the launcher's**, since the provider is read-only: Hold Select, "Remove from Continue watching", remembers the item's `id` and its `last_watched`. The item stays away until CB² reports a later `last_watched` (it was watched again). The launcher forgets removals for ids that are no longer listed.
+- A resumed item opens full screen like any CB² service; the launcher's Now playing card follows from section 6 as usual.
+
 ## How the launcher uses it
 
 - With contract ≥ 1: the services and choice come from the provider. Favorites gets the **chosen** services (home-screen spec 5.3: first time at the front in CB²'s order; a service chosen later at the end; one the user removed from Favorites stays removed). Unchosen services aren't added and aren't marked seen, so choosing them later in CB² adds them.

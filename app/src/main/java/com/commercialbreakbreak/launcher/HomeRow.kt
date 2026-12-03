@@ -22,17 +22,30 @@ interface HomeRow {
     /** Set by HomeActivity: call it when the row's tiles change. */
     var changed: (() -> Unit)?
 
+    /**
+     * For a row whose tiles come from somewhere that takes a moment to read (Continue watching):
+     * HomeActivity calls this at the start of each refresh, with Commercial Break²'s state, before
+     * it compares [key] and asks for [cards]. Rows that look at their surroundings in [cards]
+     * don't need it.
+     */
+    fun load(cb2: Apps.Cb2) {}
+
+    /** What the row's tiles are made of: HomeActivity rebuilds the screen when it changes. */
+    val key: String get() = ""
+
     fun start() {}
 
     fun stop() {}
 }
 
 /**
- * The rows the home screen shows above Favorites and below Apps, in order. Each call makes new
- * rows, so ask once (in onCreate) and keep them.
+ * The rows the home screen shows above Favorites, between Favorites and Apps, and below Apps, in
+ * order. Each call makes new rows, so ask once (in onCreate) and keep them.
  */
 object HomeRows {
     fun top(activity: Activity): List<HomeRow> = listOf(NowPlayingRow(activity))
+
+    fun middle(activity: Activity): List<HomeRow> = listOf(ContinueWatching(activity))
 
     fun bottom(activity: Activity): List<HomeRow> = listOf(TvShortcuts(activity))
 }

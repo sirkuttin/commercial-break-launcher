@@ -3,6 +3,7 @@ package com.commercialbreakbreak.launcher
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.util.Log
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -45,6 +46,7 @@ object Cb2Updates {
     private const val DEBUG_VERSION = "debug-version"
     private const val DEBUG_MISSING = "debug-missing"
     private const val DEBUG_FAIL = "debug-fail"
+    private const val DEBUG_CONTINUE = "debug-continue"
 
     private fun prefs(context: Context) = context.getSharedPreferences("cb2-updates", Context.MODE_PRIVATE)
 
@@ -178,10 +180,13 @@ object Cb2Updates {
      *   installing then replaces the real one, keeping its data. Turned off after an install.
      * - `cb2_fail`: make the next GitHub request or download fail: `network` or `verify`.
      * - `cb2_check` (true): forget the last check and Later, so GitHub is asked again now.
+     * - `cb2_continue` (`demo` or `empty`): show Continue watching from this build's own made-up
+     *   list (DebugContinueProvider) instead of CB²'s, which doesn't offer one yet.
      */
     fun debugExtras(context: Context, intent: Intent): Boolean {
         if (!debuggable(context)) return false
-        val keys = listOf("cb2_api" to DEBUG_API, "cb2_version" to DEBUG_VERSION, "cb2_missing" to DEBUG_MISSING, "cb2_fail" to DEBUG_FAIL)
+        val keys = listOf("cb2_api" to DEBUG_API, "cb2_version" to DEBUG_VERSION, "cb2_missing" to DEBUG_MISSING, "cb2_fail" to DEBUG_FAIL,
+            "cb2_continue" to DEBUG_CONTINUE)
         var any = false
         val edit = prefs(context).edit()
         for ((extra, pref) in keys) {
@@ -202,6 +207,12 @@ object Cb2Updates {
     /** Debug builds: the version to pretend CB² has, or null. */
     fun debugVersion(context: Context): String? =
         prefs(context).getString(DEBUG_VERSION, null)?.takeIf { debuggable(context) }
+
+    /** Debug builds: the made-up Continue watching list to show (`demo` or `empty`), or null. */
+    fun debugContinue(context: Context): Uri? {
+        val mode = prefs(context).getString(DEBUG_CONTINUE, null)?.takeIf { it.isNotEmpty() && debuggable(context) } ?: return null
+        return Uri.parse("content://com.commercialbreakbreak.launcher.debug/continue/$mode")
+    }
 
     /** Debug builds: pretend CB² isn't installed. */
     fun debugMissing(context: Context): Boolean =
