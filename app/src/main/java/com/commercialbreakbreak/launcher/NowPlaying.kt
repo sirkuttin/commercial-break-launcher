@@ -67,7 +67,8 @@ object NowPlaying {
 /**
  * The home screen's first row, "Now playing" (home-screen spec 5.2): while an app plays music or
  * video in the background (or has paused it), a wide card with what's playing, then Pause (or
- * Play) and, if the app can skip, Next. Select on the card opens the app. No menus. The row goes
+ * Play), if the app can skip, Next, and for a Commercial Break² video in its corner window, Close
+ * ([canClose]). Select on the card opens the app. No menus. The row goes
  * when the app's session ends and stays while it's paused. With several sessions it shows the one
  * playing, else the one paused most recently.
  *
@@ -76,7 +77,7 @@ object NowPlaying {
  * access is turned on.
  *
  * The home screen is rebuilt ([changed]) only when the card would show something else (another
- * app or track, Next appearing). Pause turning into Play and the progress bar are updated in the
+ * app or track, Next or Close appearing). Pause turning into Play and the progress bar are updated in the
  * views already showing, so the focus doesn't move and nothing flickers once a second.
  */
 class NowPlayingRow(private val activity: Activity) : HomeRow {
@@ -91,6 +92,13 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
     private var started = false
     private var current: MediaController? = null
     private var shown: List<Any?>? = null // what the card shows, to rebuild only on a change
+    /**
+     * Commercial Break²'s agreement number, for Close ([canClose]). Read as the row starts and as
+     * sessions come and go, not on every session callback: CB² updated (or installed, or removed)
+     * while the home screen shows ends its sessions, so the new number is read before its next
+     * session shows.
+     */
+    private var cb2Contract = 0
 
     // The views showing now (from the last [cards]), updated in place.
     private var bar: View? = null
@@ -113,6 +121,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
     }
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        cb2Contract = Apps.cb2Contract(activity)
         watch(controllers.orEmpty())
         update()
     }
@@ -126,6 +135,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
 
     override fun start() {
         started = true
+        cb2Contract = Apps.cb2Contract(activity)
         val listener = NowPlaying.listener(activity)
         val controllers = try {
             sessionManager.addOnActiveSessionsChangedListener(sessionsChanged, listener, handler)
@@ -188,7 +198,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         val art = artwork(metadata)
         return listOf(
             controller.sessionToken, title(metadata), artist(metadata), art?.width, art?.height,
-            duration(metadata) > 0, canSkip(controller.playbackState),
+            duration(metadata) > 0, canSkip(controller.playbackState), canClose(controller),
         )
     }
 
@@ -222,12 +232,37 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
                 if (isVideo(c)) open(views, c, App(c.packageName))
             }.view
         }
+
+        if (canClose(controller)) {
+            cards += SquareTile(activity, views, "nowplaying|close", R.drawable.ic_close, "Close", named) {
+                // Commercial Break² then closes its corner window and ends the session, as when the
+                // window is closed from the TV's own picture-in-picture menu; the session going takes
+                // the card with it (and the focus moves to the next row, see HomeActivity.sameTile).
+                // Its screen isn't opened: closing is the point.
+                current?.transportControls?.stop()
+            }.view
+        }
         if (duration(metadata) > 0) showProgress()
         return cards
     }
 
     /** A session whose app shows video on screen (Commercial Break²'s services): Play opens it. */
     private fun isVideo(controller: MediaController) = controller.packageName == Apps.CB2
+
+    /**
+     * Close shows: a Commercial Break² video that says it can be stopped (PlaybackState.ACTION_STOP),
+     * from a CB² with contract 3 or later. That CB² says so while the video is in its corner window,
+     * where Stop closes the window and ends the session (the agreement, docs/cb2-contract.md section
+     * 8). It's the window's remote: on the Shield, double-pressing Home (Google TV's way to the
+     * window's Full screen, Close and Pause) is NVIDIA's own shortcut, which the owner keeps
+     * (2026-12-07). Older CB² builds get no Close rather than a button that does the wrong thing: the
+     * session of CB²'s own player (Media3) may say it can be stopped already, and there Stop only
+     * stops the player, leaving a frozen window. Only CB²: another app's Stop may just stop the
+     * music, which Pause already does.
+     */
+    private fun canClose(controller: MediaController) =
+        isVideo(controller) && cb2Contract >= 3 &&
+            (controller.playbackState?.actions ?: 0L) and PlaybackState.ACTION_STOP != 0L
 
     /** The wide card: the artwork (or the app's banner or icon), the title, artist and app. */
     private fun card(views: TileViews, controller: MediaController, app: App, named: (String) -> (Boolean) -> Unit): View {
