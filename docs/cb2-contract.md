@@ -41,7 +41,7 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 
 - Closing the picture-in-picture window from the launcher's card (Stop from the session) is contract 3: section 8.
 
-## 7. Continue watching (contract 2, proposed: CB² doesn't provide it yet)
+## 7. Continue watching (contract 2, since CB² 0.9.4)
 
 - Application meta-data `com.commercialbreakbreak.contract` = `2` (CB² then also keeps everything in sections 1 to 6). With contract 1 or less the launcher shows no Continue watching row.
 - `content://com.commercialbreakbreak.app.launcher/continue` (same provider, same rules: exported, no permission, read-only): what the user was watching in CB²'s services, newest first, one row per title or video, at most about 20 (the launcher shows 10). Columns:

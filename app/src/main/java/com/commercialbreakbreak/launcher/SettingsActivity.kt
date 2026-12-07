@@ -86,9 +86,9 @@ class SettingsActivity : Activity() {
         // Only once an app was moved in the Apps row: back to its own order (yours, then the TV's,
         // games, phone apps; A to Z in each).
         if (Apps.appsArranged(this)) {
-            list.addView(item("Apps row order", "Arranged by you. Select to sort it A to Z again") {
+            list.addView(item("Apps row order", "Arranged by you. Select to sort it automatically again") {
                 Apps.resetAppsOrder(this)
-                Toast.makeText(this, "The Apps row is sorted A to Z again.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "The Apps row is sorted automatically again.", Toast.LENGTH_LONG).show()
                 build()
             })
         }

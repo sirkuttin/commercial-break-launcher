@@ -219,7 +219,7 @@ The side panel as today, items in this order, each shown only when it applies:
 1. **Show what's playing**, while the launcher doesn't have notification access (5.2 and 7.6).
 2. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
 3. **Hidden apps**, while any app is hidden (as today).
-4. **Apps row order** ("Arranged by you. Select to sort it A to Z again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
+4. **Apps row order** ("Arranged by you. Select to sort it automatically again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
 5. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
 6. **TV settings**.
 7. The launcher's version.
