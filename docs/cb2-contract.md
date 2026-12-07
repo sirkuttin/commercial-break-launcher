@@ -39,7 +39,7 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 
 - **Video only while it's on screen** (2026-11-30): a CB² video's session is active only while the video is visible, full screen or in its picture-in-picture window. Home moves a playing video into the window (unless the user turned that off), so the session stays and keeps playing; when the window closes, or the video was left without one, the session ends and the launcher's card goes. A stopped video is Continue watching's, later. One CB² video at a time: opening another service or video closes the old window.
 
-- **Close from the launcher** (owner, 2026-12-07): while a service's video is in its picture-in-picture window (the web page's session in `ServiceActivity`/`NowPlaying.kt`, or CB²'s own player's, `NativePlayerActivity`/`NativePlayerSession`), its session also advertises `ACTION_STOP`, and `onStop` (`transportControls.stop()`) closes the window and ends the session, exactly as when the user closes the window from the TV's picture-in-picture menu (logged as "its small window closed"); nothing is opened. Out of the window (full screen) the session doesn't advertise STOP, or treats it as doing nothing. The launcher shows its Close square only for a CB² session that advertises STOP, so older CB² builds, which don't, get no Close. The remote's media keys are unchanged: on CB²'s screen they still go to the page as pressed. Asked of CB² in [cb2-close-pip-task.md](cb2-close-pip-task.md); this is part of contract 1, the number doesn't change.
+- Closing the picture-in-picture window from the launcher's card (Stop from the session) is contract 3: section 8.
 
 ## 7. Continue watching (contract 2, proposed: CB² doesn't provide it yet)
 
@@ -57,6 +57,17 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 - CB² calls `contentResolver.notifyChange(uri, null)` on `/continue` whenever the list changes (a video starts, stops, finishes or progresses; once a minute while playing is enough).
 - **Removal is the launcher's**, since the provider is read-only: Hold Select, "Remove from Continue watching", remembers the item's `id` and its `last_watched`. The item stays away until CB² reports a later `last_watched` (it was watched again). The launcher forgets removals for ids that are no longer listed.
 - A resumed item opens full screen like any CB² service; the launcher's Now playing card follows from section 6 as usual.
+
+## 8. Close from the launcher (contract 3, proposed: CB² doesn't provide it yet)
+
+Owner, 2026-12-07. The launcher's Now playing card is the picture-in-picture window's remote; on the Shield, double-pressing Home (Google TV's way to the window's Close) is NVIDIA's own shortcut, which the owner keeps.
+
+- Application meta-data `com.commercialbreakbreak.contract` = `3`, raised by CB² in the release that ships this (CB² then also keeps everything in sections 1 to 7).
+- While a service's video is in its picture-in-picture window (the web page's session in `ServiceActivity`/`NowPlaying.kt`, or CB²'s own player's, `NativePlayerActivity`/`NativePlayerSession`), its session also advertises `ACTION_STOP`, and `onStop` (`transportControls.stop()`) closes the window and ends the session, exactly as when the user closes the window from the TV's picture-in-picture menu (logged as "its small window closed"); nothing is opened.
+- Out of the window (full screen) the session doesn't advertise STOP, or treats it as doing nothing; never a bare stop of the player that leaves it open.
+- The remote's media keys are unchanged: on CB²'s screen they still go to the page as pressed.
+- **The launcher:** a Close square on the card only with contract 3 or later **and** a CB² session that advertises STOP. With contract 2 or older, no Close, even if a session advertises STOP: CB²'s own player's Media3 session may already do so, and there Stop only stops the player, leaving a frozen window.
+- Asked of CB² in [cb2-close-pip-task.md](cb2-close-pip-task.md).
 
 ## How the launcher uses it
 

@@ -10,15 +10,16 @@ On Google TV the system itself offers the window's Full screen, Close and Pause 
 
 ## What the launcher does (already built)
 
-- It shows **Close** only for a session from `com.commercialbreakbreak.app` whose `PlaybackState.getActions()` includes `PlaybackState.ACTION_STOP`. An older CB² that doesn't advertise STOP gets no Close square at all.
+- It shows **Close** only for a session from `com.commercialbreakbreak.app` whose `PlaybackState.getActions()` includes `PlaybackState.ACTION_STOP`, **and** only when CB²'s application meta-data `com.commercialbreakbreak.contract` is 3 or more. With contract 2 or less (every CB² up to now) there's no Close square at all, even if a session advertises STOP. The launcher reads the number when its home screen starts and whenever media sessions come and go (an update ends CB²'s sessions, so the new number is read before the next one shows).
 - Select on Close calls `MediaController.getTransportControls().stop()` on CB²'s session. That's all: it doesn't open CB²'s screen or send any key.
 - It expects CB² to then close the window and end the session. The launcher's card goes by itself when the session ends or stops being playing/paused (it shows only sessions in a playing or paused state).
 - The launcher's square comes and goes with the STOP action: as soon as the session advertises it, Close appears; when it stops advertising it, Close goes.
 
 ## What CB² must do
 
-The rule (it goes into the two apps' agreement, `docs/cb2-contract.md` section 6 on the launcher's side; the contract number stays 1):
+The rule is **contract 3** of the two apps' agreement (`docs/cb2-contract.md` section 8 on the launcher's side). CB² is at contract 2 today (contract 2 added the Continue watching list at `content://com.commercialbreakbreak.app.launcher/continue`).
 
+0. **Raise the contract from 2 to 3.** In the same change, set the application meta-data `com.commercialbreakbreak.contract` to `3` (in `AndroidManifest.xml`, an integer, where it says `2` today). Keep everything contracts 1 and 2 promise exactly as it is: the services list, setup, settings, the Now playing session, Continue watching. The launcher shows Close only with contract 3, so don't raise it without the rest of this task working, and don't ship the rest without raising it.
 1. **Advertise STOP only while the video is in its picture-in-picture window.** While a service's video is in its small window, its session's `PlaybackState` actions also include `ACTION_STOP`. Full screen (the screen in front) it doesn't advertise STOP; if one comes anyway, it does nothing.
 2. **Stop closes the window and ends the session**, exactly as when the user closes the window from the TV's own picture-in-picture menu: the video stops, the session ends (the launcher's card goes), the place is kept as it is today for that case, and the log says the same thing it says then ("its small window closed"; adding "from the launcher" or similar is fine). Stop never brings CB²'s screen to the front and never opens anything.
 3. **Both kinds of session**, the web services' and CB²'s own player's (below).
@@ -41,7 +42,7 @@ What to change (adapt to the code as you find it):
 ### CB²'s own player: `NativePlayerActivity` and `NativePlayerSession`
 
 - `NativePlayerSession.kt` builds a Media3 `androidx.media3.session.MediaSession` (media3 1.11.1) around the player and already has a `close: () -> Unit` (the notification's close, the sleep timer). `NativePlayerActivity.kt` creates it (around line 178: `NativePlayerSession(this, source) { close(NativePlayer.Ending.Done, showPage = !stopped && !inPip) }`). Its `onStop()` (around line 734) closes the player when the small window was closed (`if (inPip && !screenOff) close(NativePlayer.Ending.Done, showPage = false)`), and `onPictureInPictureModeChanged` (around line 857) keeps `inPip`.
-- **Check this first:** Media3 turns the player's `COMMAND_STOP` into the platform session's `ACTION_STOP`, and `onConnect` passes the default player commands, which probably include it. If so, the player's session already advertises STOP today, full screen too, and a Stop from the launcher just calls `player.stop()`, leaving a stopped player (in the window, a still or black picture) instead of closing it. Look with `adb shell dumpsys media_session` while the player plays (the `actions=` number of CB²'s player session; `ACTION_STOP` is bit 1, so an odd number means STOP is advertised).
+- **Check this first** (it's why the launcher waits for contract 3): Media3 turns the player's `COMMAND_STOP` into the platform session's `ACTION_STOP`, and `onConnect` passes the default player commands, which probably include it. If so, the player's session already advertises STOP today, full screen too, and a Stop from the launcher just calls `player.stop()`, leaving a stopped player (in the window, a still or black picture) instead of closing it. Look with `adb shell dumpsys media_session` while the player plays (the `actions=` number of CB²'s player session; `ACTION_STOP` is bit 1, so an odd number means STOP is advertised).
 - What to change: while the player is in its small window, Stop closes the player as the TV's picture-in-picture Close does (the same `close(NativePlayer.Ending.Done, showPage = false)` path, position saved as it is today); full screen, Stop isn't advertised or does nothing (never a bare `player.stop()`). With Media3 that's usually a `ForwardingPlayer` whose `stop()` does this and whose available commands leave `COMMAND_STOP` out unless in the window (telling the session when it changes, so the platform state is updated), or the session's command handling; choose what fits the code. Make sure both a `transportControls.stop()` from another app and a Stop key handed to the session take the same path.
 
 ## Acceptance checks (on the Shield)
@@ -53,6 +54,7 @@ Device rules:
 
 Install your CB² build on the Shield, then check, each with the log open (`adb -s 192.168.12.101:5555 logcat -s CB2 CB2player CB2pip`):
 
+0. **Contract 3:** the installed build's meta-data reads 3. For example `aapt dump xmltree <your.apk> AndroidManifest.xml` (or `apkanalyzer manifest print <your.apk>`) shows `com.commercialbreakbreak.contract` with the value 3 (`0x3`), and the APK you checked is the one installed (`adb -s 192.168.12.101:5555 shell dumpsys package com.commercialbreakbreak.app | findstr versionName` matches it). Contracts 1 and 2 still work: the launcher's Favorites still has CB²'s chosen services and its Continue watching row still fills.
 1. **Web service, in the window:** play a video in a TV service (YouTube, Tubi, Pluto TV, Paramount+ or Prime Video), press Home so it goes into the small window. `adb shell dumpsys media_session` shows CB²'s session with STOP in its actions (odd `actions=`). The launcher's Now playing row shows a Close square after Pause (and Next on YouTube).
 2. **Stop closes it:** select Close on the launcher's card, or run `adb -s 192.168.12.101:5555 shell cmd media_session dispatch stop`. The small window closes, the video stops, the log says the small window closed and the session ended, `dumpsys media_session` shows CB²'s session inactive or gone, and the launcher's card goes. CB²'s screen does not come to the front.
 3. **Full screen, no Stop:** with the same service full screen and playing, `dumpsys media_session` shows no STOP in its actions. `cmd media_session dispatch stop` (which hands the key straight to the media session, not to the screen) then does nothing: the service stays open, full screen, and the video goes on.
@@ -61,7 +63,7 @@ Install your CB² build on the Shield, then check, each with the log open (`adb 
 6. **CB²'s own player:** the same checks 1 to 4 with a title in CB²'s own player (Pluto TV's or Paramount+'s native player, whichever you can start). In particular, full screen, Stop must never just stop the player.
 7. Nothing else changed: Pause/Play and Next from the launcher's card still work in the window, and the remote's media keys on CB²'s screen still go to the page as pressed.
 
-If the launcher on the Shield shows no Close square even though `dumpsys` shows STOP advertised, it may be an older launcher build: use `cmd media_session dispatch stop` for check 2 and say so in your reply; don't build, install or change the launcher.
+If the launcher on the Shield shows no Close square even though `dumpsys` shows STOP advertised and the contract reads 3, it may be an older launcher build (or the home screen hasn't been reopened since the install: press Home once more): use `cmd media_session dispatch stop` for check 2 and say so in your reply; don't build, install or change the launcher.
 
 ## Reply
 

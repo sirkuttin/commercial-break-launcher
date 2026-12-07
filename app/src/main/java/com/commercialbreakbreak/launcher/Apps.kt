@@ -115,6 +115,19 @@ object Apps {
         return Cb2(true, version, contract, guessed, guessed, setUp = true, debuggable = debuggable)
     }
 
+    /**
+     * Commercial Break²'s agreement number alone (its meta-data, as in [cb2]), 0 if it isn't
+     * installed or is from before the agreement. One question to Android, without [cb2]'s look at
+     * CB²'s activities and its services list: cheap enough for Now playing to ask when sessions
+     * come and go.
+     */
+    fun cb2Contract(context: Context): Int = try {
+        if (Cb2Updates.debugMissing(context)) 0
+        else context.packageManager.getApplicationInfo(CB2, PackageManager.GET_META_DATA).metaData?.getInt(CONTRACT, 0) ?: 0
+    } catch (e: PackageManager.NameNotFoundException) {
+        0
+    }
+
     /** Commercial Break²'s TV services, in its own order; empty if it isn't installed (see [cb2]). */
     fun services(context: Context): List<Tile> = cb2(context).services
 
