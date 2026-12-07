@@ -234,9 +234,20 @@ object Apps {
     fun hidden(context: Context): Set<String> =
         prefs(context).getStringSet(HIDDEN, null).orEmpty()
 
+    /**
+     * Hides an app from the home screen, or shows it again. Hiding also takes it out of the Apps
+     * row's saved order ([moveApp]), so when it's shown again it comes back at the row's end, as a
+     * new app does (favorites keep its place, see [AppMenu]).
+     */
     fun setHidden(context: Context, packageName: String, hide: Boolean) {
         val now = hidden(context).toMutableSet().apply { if (hide) add(packageName) else remove(packageName) }
-        prefs(context).edit().putStringSet(HIDDEN, now).apply()
+        val edit = prefs(context).edit().putStringSet(HIDDEN, now)
+        val order = appsOrder(context)
+        if (hide && order.isNotEmpty()) {
+            val kept = order.filter { ComponentName.unflattenFromString(it)?.packageName != packageName }
+            edit.putString(APPS_ORDER, kept.joinToString("\n"))
+        }
+        edit.apply()
     }
 
     /**
@@ -245,6 +256,43 @@ object Apps {
      */
     fun appsRowOrder(apps: List<Tile>): List<Tile> =
         apps.sortedWith(compareBy<Tile>({ group(it) }, { it.label.lowercase() }))
+
+    /**
+     * The Apps row as the user arranged it: until an app is moved, [appsRowOrder]; after that,
+     * the saved order, with apps it doesn't list yet (newly installed, or shown again) at the
+     * end, in [appsRowOrder]'s order among themselves (as Favorites adds at the end).
+     */
+    fun appsRowOrder(context: Context, apps: List<Tile>): List<Tile> {
+        val saved = appsOrder(context)
+        val sorted = appsRowOrder(apps)
+        if (saved.isEmpty()) return sorted
+        val byKey = apps.associateBy { it.key }
+        val placed = saved.mapNotNull { byKey[it] }
+        return placed + sorted.filter { it.key !in saved }
+    }
+
+    /**
+     * Moves an app in the Apps row [by] places (negative: towards the start), [shown] being the
+     * row's keys as it is on screen; saves the whole row's order. Returns whether it moved.
+     */
+    fun moveApp(context: Context, key: String, by: Int, shown: List<String>): Boolean {
+        val list = shown.toMutableList()
+        val from = list.indexOf(key)
+        val to = from + by
+        if (from < 0 || to !in list.indices) return false
+        list.add(to, list.removeAt(from))
+        prefs(context).edit().putString(APPS_ORDER, list.joinToString("\n")).apply()
+        return true
+    }
+
+    /** Whether the user has arranged the Apps row ([moveApp]); [resetAppsOrder] undoes it. */
+    fun appsArranged(context: Context): Boolean = appsOrder(context).isNotEmpty()
+
+    /** Back to the Apps row's own order ([appsRowOrder]). */
+    fun resetAppsOrder(context: Context) = prefs(context).edit().remove(APPS_ORDER).apply()
+
+    private fun appsOrder(context: Context): List<String> =
+        prefs(context).getString(APPS_ORDER, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
     private fun group(tile: Tile) = when {
         !tile.tv -> 3
@@ -351,6 +399,7 @@ object Apps {
 
     private const val HIDDEN = "hidden"
     private const val FAVORITES = "favorites"
+    private const val APPS_ORDER = "appsOrder" // the Apps row, once the user moved an app in it
     private const val SEEN_SERVICES = "seenServices"
     private const val LABEL = "label|" // + a service's key: its name when last seen
     private const val TAG = "Apps"

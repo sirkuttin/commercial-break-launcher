@@ -20,7 +20,7 @@ import android.widget.Toast
  * Settings, opened by the gear on the home screen: a panel down the right side over the dimmed
  * home screen (like the TV's own Settings panel), one place for every setting on the TV
  * (home-screen spec 5.11). The launcher's own come first, each only while it applies (Show what's
- * playing, Commercial Break² services not in Favorites, Hidden apps), then the ways into
+ * playing, Commercial Break² services not in Favorites, Hidden apps, Apps row order), then the ways into
  * Commercial Break²'s settings and the TV's, then the launcher's version.
  */
 class SettingsActivity : Activity() {
@@ -81,6 +81,16 @@ class SettingsActivity : Activity() {
         val hiddenApps = Apps.installed(this).filter { it.packageName in hidden }
         if (hiddenApps.isNotEmpty()) {
             list.addView(item("Hidden apps", hiddenApps.joinToString(", ") { it.label }) { menu.showHidden(hiddenApps) })
+        }
+
+        // Only once an app was moved in the Apps row: back to its own order (yours, then the TV's,
+        // games, phone apps; A to Z in each).
+        if (Apps.appsArranged(this)) {
+            list.addView(item("Apps row order", "Arranged by you. Select to sort it A to Z again") {
+                Apps.resetAppsOrder(this)
+                Toast.makeText(this, "The Apps row is sorted A to Z again.", Toast.LENGTH_LONG).show()
+                build()
+            })
         }
 
         val cb2 = Apps.cb2Settings(this)

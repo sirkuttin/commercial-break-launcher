@@ -31,8 +31,13 @@ import android.widget.Toast
  */
 class TileViews(private val activity: Activity) {
 
-    /** The favorite being moved (see HomeActivity): its outline is drawn in [MOVING]. */
-    var moving: String? = null
+    /**
+     * The tile being moved (see HomeActivity): its outline is drawn in [MOVING]. The tile itself,
+     * not its key: an app that's a favorite has the same key in Favorites and in Apps, and only
+     * the one in the row being arranged is outlined. HomeActivity sets it again after each
+     * rebuild, before the new tile takes the focus, so the focus change draws it yellow.
+     */
+    var moving: View? = null
 
     private var menuShown = false // Select is held on a tile and its menu opened (see frame)
 
@@ -132,9 +137,9 @@ class TileViews(private val activity: Activity) {
         }
     }
 
-    /** Draws [view]'s outline: white when focused, [MOVING] while it's the favorite being moved. */
+    /** Draws [view]'s outline: white when focused, [MOVING] while it's the tile being moved. */
     fun outline(view: View, hasFocus: Boolean) {
-        val moving = view.tag == moving
+        val moving = view === moving
         (view.foreground as GradientDrawable).setStroke(if (hasFocus || moving) dp(3) else 0, if (moving) MOVING else Color.WHITE)
     }
 

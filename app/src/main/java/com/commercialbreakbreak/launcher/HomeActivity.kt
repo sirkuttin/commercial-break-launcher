@@ -24,8 +24,9 @@ import kotlin.math.abs
  * The home screen, design D (docs/design/home-screen-spec.md): a page that scrolls up and down,
  * with the top bar ([TopBar]) and then rows, each shown only when it has tiles: the rows from
  * [HomeRows.top] (Now playing), Favorites (Commercial Break²'s services, added by themselves, and
- * the apps the user added), Apps (in [Apps.appsRowOrder], ending with an All apps tile), then the
- * rows from [HomeRows.bottom] (TV shortcuts). The focused tile's name shows under its row. Rebuilt
+ * the apps the user added), Apps (in [Apps.appsRowOrder]: its own order until the user moves an
+ * app, then theirs; ending with an All apps tile), then the rows from [HomeRows.bottom] (TV
+ * shortcuts). Favorites and Apps can be arranged: a tile's menu has Move ([startMove]). The focused tile's name shows under its row. Rebuilt
  * when apps are installed, removed or updated, after a change from a tile's menu, and when a
  * [HomeRow] says its tiles changed.
  *
@@ -65,6 +66,8 @@ class HomeActivity : Activity() {
     private lateinit var bottomRows: List<HomeRow>
     private var lines: List<HomeLine> = emptyList() // the rows on screen, top to bottom
     private var shown: List<String>? = null // the tiles on screen, to rebuild only on a change
+    private var appKeys: List<String> = emptyList() // the Apps row's tiles as on screen (Apps.moveApp)
+    private var moving: Moving? = null // the tile being moved, and in which row
     private var firstTile: View? = null // the first tile under Now playing, where Home and Back go
     private var slept = false // the screen went off since the home screen last showed
     private var backDown = false // Back was pressed here (not in the app that just closed)
@@ -210,19 +213,22 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * The D-pad moves the focus as described above. Back: while a favorite is being moved, ends
-     * the move; held, opens the TV's Settings panel; pressed, goes to the first tile under Now
-     * playing (if the focus isn't there already). While moving, Left and Right move the favorite
-     * and Select ends the move.
+     * The D-pad moves the focus as described above. Back: while a tile is being moved, ends the
+     * move; held, opens the TV's Settings panel; pressed, goes to the first tile under Now
+     * playing (if the focus isn't there already). While moving, Left and Right move the tile in
+     * its row (a favorite in Favorites, an app in Apps, saving that row's order) and Select ends
+     * the move.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val moving = views.moving
+        val moving = this.moving
         if (moving != null) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     if (event.action == KeyEvent.ACTION_DOWN) {
                         val by = if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
-                        if (Apps.moveFavorite(this, moving, by)) refresh(force = true, focus = moving)
+                        val moved = if (moving.row == APPS) Apps.moveApp(this, moving.key, by, appKeys)
+                            else Apps.moveFavorite(this, moving.key, by)
+                        if (moved) refresh(force = true, focus = moving.key)
                     }
                     return true
                 }
@@ -346,7 +352,7 @@ class HomeActivity : Activity() {
         // Favorites without being added; Select runs its setup first (see Cb2Flows.serviceSelected).
         val provisional = if (cb2.setUp) emptyList() else cb2.chosen.filter { it.key !in Apps.favorites(this) }
         val hidden = Apps.hidden(this)
-        val apps = Apps.appsRowOrder(Apps.installed(this).filter { it.packageName !in hidden })
+        val apps = Apps.appsRowOrder(this, Apps.installed(this).filter { it.packageName !in hidden })
         val byKey = (services + apps).associateBy { it.key }
         // Favorite services Commercial Break² no longer has (spec 5.3). Only while it has some
         // services: without any it's missing or broken, and then its services simply don't show.
@@ -395,7 +401,7 @@ class HomeActivity : Activity() {
                 val tile = byKey[key]
                 if (tile != null) {
                     val click = if (tile.service) ({ flows.serviceSelected(tile) }) else null
-                    views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile) } }, line.named(tile.label), click)
+                    views.card(tile, banner, { menu.show(tile, favorites) { startMove(tile, FAVORITES) } }, line.named(tile.label), click)
                 } else {
                     val label = Apps.lastLabel(this, key) ?: "A Commercial Break² service"
                     cb2Tiles.dropped(key, label, Apps.lastBanner(this, key), banner, line.named(label)) {
@@ -408,14 +414,17 @@ class HomeActivity : Activity() {
         // Continue watching, from Commercial Break² (spec 5.4): only while it has something.
         middleRows.forEach { row -> add("middle|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
-        // Apps: TV apps as banners, phone apps as squares with their icon, then All apps.
+        // Apps: TV apps as banners, phone apps as squares with their icon, then All apps (which
+        // has no menu, so it can't be moved and stays last). Every app can be moved (spec 5.5).
+        appKeys = apps.map { it.key }
         add(APPS, "Apps") { line ->
             val square = views.dp(HomeSizes.SQUARE)
             apps.map { tile ->
+                val held = { menu.show(tile, apps) { startMove(tile, APPS) } }
                 if (tile.tv) {
-                    views.card(tile, banner, { menu.show(tile, apps) }, line.named(tile.label))
+                    views.card(tile, banner, held, line.named(tile.label))
                 } else {
-                    views.iconCard(tile.icon, tile.label, tile.key, square, square, { menu.show(tile, apps) },
+                    views.iconCard(tile.icon, tile.label, tile.key, square, square, held,
                         line.named(tile.label), iconSize = views.dp(48)) { views.launch(tile.intent, tile.label) }
                 }
             } + allAppsTile(line)
@@ -423,12 +432,18 @@ class HomeActivity : Activity() {
         bottomRows.forEach { row -> add("bottom|" + row.title, row.title) { line -> row.cards(views) { line.named(it) } } }
 
         lines = built
-        val favoritesLine = built.firstOrNull { it.key == FAVORITES }
         // Home and Back go to the first row under Now playing: Favorites, or with none, Apps (7.7).
         firstTile = built.firstOrNull { !it.key.startsWith(TOP) }?.tiles?.firstOrNull()
         rebuilding = false
 
+        // The tile being moved, found again in its own row only (the same app may be in the other
+        // one), and told to TileViews before it takes the focus, so its outline is drawn yellow.
+        val movingTile = moving?.let { m -> built.firstOrNull { it.key == m.row }?.tiles?.firstOrNull { it.tag == m.key } }
+        views.moving = movingTile
+        if (moving != null && movingTile == null) moving = null // gone from its row (uninstalled, hidden)
+
         val again = when {
+            movingTile != null -> movingTile
             before != null && (before in topBar.buttons || before in messageBar.buttons) -> before
             at >= 0 -> sameTile(old, at, index, wanted)
             wanted != null -> built.flatMap { it.tiles }.firstOrNull { it.tag == wanted }
@@ -437,7 +452,7 @@ class HomeActivity : Activity() {
         if (again != null) again.requestFocus() else focusFirst()
         // Placed at once, without sliding: the screen was just rebuilt.
         settleAfterLayout = false
-        views.moving?.let { moving -> favoritesLine?.tiles?.firstOrNull { it.tag == moving } }?.let { views.outline(it, true) }
+        movingTile?.let { views.outline(it, true) }
     }
 
     /**
@@ -520,17 +535,25 @@ class HomeActivity : Activity() {
         }
     }
 
-    /** Starts moving a favorite: Left and Right move it, Select or Back ends the move. */
-    private fun startMove(tile: Tile) {
-        views.moving = tile.key
+    /** A tile being moved: its key, and the row it's moved in ([FAVORITES] or [APPS]). */
+    private class Moving(val key: String, val row: String)
+
+    /**
+     * Starts moving a tile in its [row] (Favorites or Apps): Left and Right move it, Select or
+     * Back ends the move. Only that row's tile is outlined and moved, even when the app is in
+     * both rows.
+     */
+    private fun startMove(tile: Tile, row: String) {
+        moving = Moving(tile.key, row)
         refresh(force = true, focus = tile.key)
         Toast.makeText(this, "Moving ${tile.label}: Left and Right to move it, Select when it's in place", Toast.LENGTH_LONG).show()
     }
 
     private fun endMove() {
-        val moving = views.moving ?: return
+        moving = null
+        val tile = views.moving ?: return
         views.moving = null
-        lines.firstOrNull { it.key == FAVORITES }?.tiles?.firstOrNull { it.tag == moving }?.let { views.outline(it, it.hasFocus()) }
+        views.outline(tile, tile.hasFocus())
     }
 
     /** The page and every row back to their start, the focus on the first tile under Now playing. */

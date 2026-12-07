@@ -20,17 +20,18 @@ class AppMenu(private val activity: Activity, private val views: TileViews, priv
     var dimBehind = true
 
     /**
-     * [tile]'s menu on the home screen: Open; Add to or Remove from favorites; Move ([move],
-     * favorites only); and for apps (not Commercial Break²'s services) App info, Uninstall (apps
-     * that aren't part of the system) and Hide from home screen. [around] is the tiles next to
-     * it, where the focus goes when it's hidden.
+     * [tile]'s menu on the home screen: Open; Add to or Remove from favorites; Move, when the
+     * caller gives [move] (the rows that can be arranged: Favorites and Apps; the caller knows
+     * which row the tile is in, and an app can be in both); and for apps (not Commercial Break²'s
+     * services) App info, Uninstall (apps that aren't part of the system) and Hide from home
+     * screen. [around] is the tiles next to it, where the focus goes when it's hidden.
      */
     fun show(tile: Tile, around: List<Tile>, move: (() -> Unit)? = null) {
         val favorite = tile.key in Apps.favorites(activity)
         val items = listOfNotNull(
             open(tile),
             favoriteItem(tile, favorite),
-            move?.let { SidePanel.Item("Move", action = it) }?.takeIf { favorite },
+            move?.let { SidePanel.Item("Move", action = it) },
             appInfo(tile).takeIf { !tile.service },
             uninstall(tile).takeIf { tile.removable && !tile.service },
             hideItem(tile, neighbour(tile, around)).takeIf { !tile.service },

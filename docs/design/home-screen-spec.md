@@ -149,7 +149,9 @@ Left: Search (mic), All apps (grid). Right: notifications bell (no count: Androi
 
 No titles between the groups inside the row. Left out, as today: hidden apps, the launcher itself, Commercial Break² (reached from Settings), the TV's Settings app. CB² services are never in this row (they're in Favorites). An app can be both a favorite and in Apps.
 
-The order is fixed: no Move in this row (the owner arranges things in Favorites). On the Shield it starts: Pandora, Plex, Plex Media Server, Projectivy Launcher, Google Play Movies & TV, Google Play Store, Live Channels, Photos & Videos, GeForce NOW, Google Play Games, Brave, Files, Input Viewer, All apps. On Fire TV, check that Amazon's own apps land in group 2.
+**Moving an app** (the owner asked for it on 2026-12-07: "the apps row has tiles that don't have an option to re-order"): every app tile in this row, banner or phone-app square, has **Move** in its menu, and it works as in Favorites (Left/Right, Select or Back to put it down, yellow outline meanwhile). The All apps tile has no menu: it stays last. Until something is moved, the row keeps the order above. After a move the whole row's order is saved; an app it doesn't list yet (newly installed, or shown again after Hide) goes at the end, before All apps. Settings then has **Apps row order** (5.11) to go back to the order above. An app that is also a favorite moves only in the row it's moved in, and only that tile is outlined.
+
+On the Shield the order above starts: Pandora, Plex, Plex Media Server, Projectivy Launcher, Google Play Movies & TV, Google Play Store, Live Channels, Photos & Videos, GeForce NOW, Google Play Games, Brave, Files, Input Viewer, All apps. On Fire TV, check that Amazon's own apps land in group 2.
 
 ### 5.6 Inputs (TV sets only)
 
@@ -183,7 +185,7 @@ A **side panel on the right** (like Settings: 380 dp wide, the home screen dimme
 
 | Tile | Items, in order |
 |---|---|
-| An app, on the home screen | Open · Add to favorites / Remove from favorites · Move (in Favorites only) · App info · Uninstall (not for system apps) · **Hide from home screen** ("It stays in All apps") |
+| An app, on the home screen | Open · Add to favorites / Remove from favorites · Move (in Favorites and Apps) · App info · Uninstall (not for system apps) · **Hide from home screen** ("It stays in All apps") |
 | A Commercial Break² service in Favorites | Open · Remove from favorites · Move |
 | An app in All apps | Open · **Show on home screen** (hidden apps only, right after Open) · Add to favorites / Remove from favorites (not for hidden apps) · App info · Uninstall · Hide from home screen (apps that aren't hidden) |
 | Continue watching | Resume · Remove from Continue watching |
@@ -197,7 +199,7 @@ Short messages after an action (a toast at the bottom, about 3 s):
 
 ### 5.9 Hiding and getting an app back
 
-- **Hide from home screen** takes the app out of Favorites and Apps on the home screen (Favorites remembers its place, so it comes back there).
+- **Hide from home screen** takes the app out of Favorites and Apps on the home screen (Favorites remembers its place, so it comes back there; in an Apps row the owner arranged, it comes back at the end).
 - **All apps still lists it**, in its normal place, its picture at 35% opacity with a "Hidden" pill (11 sp, white on black, bottom-right corner); its focused name reads "Pandora (hidden from the home screen)".
 - Its menu in All apps has **Show on home screen** right after Open.
 - Settings keeps "Hidden apps" as a second way back (as today).
@@ -216,9 +218,10 @@ The side panel as today, items in this order, each shown only when it applies:
 1. **Show what's playing**, while the launcher doesn't have notification access (5.2 and 7.6).
 2. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
 3. **Hidden apps**, while any app is hidden (as today).
-4. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
-5. **TV settings**.
-6. The launcher's version.
+4. **Apps row order** ("Arranged by you. Select to sort it A to Z again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
+5. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
+6. **TV settings**.
+7. The launcher's version.
 
 ### 5.12 The message bar
 
@@ -246,7 +249,7 @@ One place for everything the launcher needs to tell you: a bar in the space betw
 9. **Switch input (TV set):** Down to Inputs → Select on "HDMI 1 · PlayStation" → the TV shows HDMI 1.
 10. **Sleep:** hold Back → Select (Sleep now) → the TV sleeps → any key → home, focus on the first favorite. Or TV shortcuts → Sleep now (5.7).
 11. **Commercial Break² adds a service:** CB² updates with a new TV service → the launcher notices (package update broadcast, as it already listens) → the service appears at the end of Favorites.
-12. **App installed or removed while the home screen shows:** Apps updates in place (new app in its group, A to Z); the focus doesn't jump.
+12. **App installed or removed while the home screen shows:** Apps updates in place (new app in its group, A to Z; at the end if the owner arranged the row); the focus doesn't jump.
 13. **New TV: install Commercial Break², choose services, back home** (7.1), **a failed download** (7.2), **an update** (7.3), **a too-old Commercial Break²** (7.4), **no internet** (7.5), **switching on Now playing** (7.6), **a dropped service** (5.3), **no favorites** (7.7): see section 7.
 
 ---
