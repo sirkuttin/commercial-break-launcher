@@ -28,7 +28,18 @@ object HomeSizes {
     // the next row's title; the owner agreed to 16 more on the Shield (2026-11-30).
     const val NAME_SPACE = 48
     const val NAME_DROP = 10 // from the tile's bottom to its name
-    const val FIRST_TITLE = 145 // the first row title's top, with the page at the top ("rows lower")
+    // The first row title's top, with the page at the top. 145 was the owner's "rows lower" and
+    // is still what the page uses while the message bar shows something: the bar sits at
+    // MessageBar.TOP (75) and is MessageBar.HEIGHT (50) high, so it needs the 145. With nothing to
+    // say the header is only 110, which lifts every row 35 dp and brings the Apps row (about
+    // 515 to 607 dp at 145, on a 540 dp screen) much nearer the first screen (UX review P1,
+    // option b; the owner approved it 2026-12-07). The price: the bar appearing or going moves the
+    // rows by 35 dp (spec 5.12). Use [firstTitle], never these two directly.
+    const val FIRST_TITLE = 110
+    const val FIRST_TITLE_WITH_BAR = 145
+
+    /** The header's height for the page: [FIRST_TITLE_WITH_BAR] while a message shows, else [FIRST_TITLE]. */
+    fun firstTitle(messageShowing: Boolean) = if (messageShowing) FIRST_TITLE_WITH_BAR else FIRST_TITLE
     const val FOCUSED_ROW = 246 // where the focused row's tiles sit once the page has to move
     const val PAGE_END = 20 // below the last row
 }

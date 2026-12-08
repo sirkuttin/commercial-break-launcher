@@ -19,6 +19,8 @@ object Look {
     const val PANEL_WIDTH = 380
     /** A panel item's corners, in dp. */
     const val ITEM_CORNER = 10
+    /** A panel item's height, in dp (it was 52; 44 fits an app's six items with the outline whole). */
+    const val ITEM_HEIGHT = 44
     /** The focused item's white outline, in dp. */
     const val OUTLINE = 3
 }

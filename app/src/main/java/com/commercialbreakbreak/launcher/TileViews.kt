@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -91,7 +92,7 @@ class TileViews(private val activity: Activity) {
         this.tag = tag
         isFocusable = true
         background = GradientDrawable().apply { setColor(Look.CARD); cornerRadius = dp(8).toFloat() }
-        foreground = GradientDrawable().apply { cornerRadius = dp(8).toFloat() }
+        foreground = ring()
         addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layoutParams = LinearLayout.LayoutParams(width, height).apply { marginEnd = dp(16) }
         clipToOutline = true
@@ -136,10 +137,36 @@ class TileViews(private val activity: Activity) {
         }
     }
 
-    /** Draws [view]'s outline: white when focused, [MOVING] while it's the tile being moved. */
+    /**
+     * The focus ring, drawn as a tile's foreground: two strokes. The outer one is 3 dp (white, or
+     * [MOVING] yellow) with 8 dp corners, as the tile itself. Directly inside it sits a 2 dp ring
+     * in the page's own colour ([Look.BACKGROUND]) with 5 dp corners (the outer corner less its
+     * 3 dp), so on a near-white banner (Play Store, YouTube) the white ring doesn't merge with the
+     * banner: you see a white frame, a thin dark line, then the banner. On a dark or coloured
+     * banner the dark line is nearly invisible. No colour, no glow (review 2026-12-07, section 3).
+     *
+     * This is the simple version of the review's two: both rings are a foreground over the banner,
+     * so they cover the banner's outer 5 dp (about 3% of its width). Drawing them outside the tile
+     * would keep full-bleed art untouched, but needs a non-clipping parent for every tile and room
+     * between neighbours (the gap is 12 dp, the growth already takes some); on the Shield's
+     * banners the 5 dp is spared without loss, so the simple one was taken.
+     */
+    private fun ring(): Drawable {
+        val outer = GradientDrawable().apply { cornerRadius = dp(8).toFloat() }
+        val inner = GradientDrawable().apply { cornerRadius = dp(5).toFloat() }
+        return LayerDrawable(arrayOf(outer, inner)).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(3)) }
+    }
+
+    /**
+     * Draws [view]'s outline: white when focused, [MOVING] while it's the tile being moved, each
+     * with the dark inner ring (see [ring]).
+     */
     fun outline(view: View, hasFocus: Boolean) {
         val moving = view === moving
-        (view.foreground as GradientDrawable).setStroke(if (hasFocus || moving) dp(3) else 0, if (moving) MOVING else Color.WHITE)
+        val on = hasFocus || moving
+        val layers = view.foreground as LayerDrawable
+        (layers.getDrawable(0) as GradientDrawable).setStroke(if (on) dp(3) else 0, if (moving) MOVING else Color.WHITE)
+        (layers.getDrawable(1) as GradientDrawable).setStroke(if (on) dp(2) else 0, Look.BACKGROUND)
     }
 
     fun launch(intent: Intent, name: String) {

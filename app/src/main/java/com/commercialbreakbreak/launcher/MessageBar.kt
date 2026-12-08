@@ -16,8 +16,9 @@ import android.widget.TextView
  * The home screen's message bar (home-screen spec 5.12): the one place the launcher tells the
  * user something, in the space between the top bar and the first row. An icon, the message and
  * at most two pill buttons, or, for a download, a progress bar instead of buttons. Hidden while
- * there's nothing to say; it sits in the space above the rows, so showing or hiding it never moves
- * them.
+ * there's nothing to say; it sits in the space above the rows. That space is 145 dp high while
+ * the bar shows and 110 dp otherwise, so showing or hiding it moves the rows by 35 dp
+ * ([visibilityChanged]).
  *
  * One message at a time: [show] replaces whatever was showing. A message can carry a [Message.key]
  * so whoever showed it can take it away later without taking away a newer one ([hide] with that
@@ -69,6 +70,13 @@ class MessageBar(context: Context, private val views: TileViews) {
     /** Set by HomeActivity: the buttons are about to go while one has the focus. */
     var focusLeaving: (() -> Unit)? = null
 
+    /**
+     * Set by HomeActivity: the bar has just appeared or gone (not when one message replaces
+     * another). The rows sit 35 dp lower while it shows (see [HomeSizes.FIRST_TITLE]), so the
+     * page makes room for it, or takes the room back.
+     */
+    var visibilityChanged: (() -> Unit)? = null
+
     private val icon = ImageView(context)
     private val text = TextView(context)
     private val buttonRow = LinearLayout(context)
@@ -117,6 +125,7 @@ class MessageBar(context: Context, private val views: TileViews) {
         val focusedAt = buttons.indexOfFirst { it.isFocused }
         val keepFocus = focusedAt >= 0 && message.progress == null && message.buttons.isNotEmpty()
         if (focusedAt >= 0 && !keepFocus) focusLeaving?.invoke()
+        val appearing = current == null
         current = message
         (view.background as GradientDrawable).setColor(message.kind.background)
         icon.setImageResource(message.icon)
@@ -130,6 +139,7 @@ class MessageBar(context: Context, private val views: TileViews) {
         message.progress?.let { progress(it) }
         view.visibility = View.VISIBLE
         if (keepFocus) buttons[focusedAt.coerceAtMost(buttons.lastIndex)].requestFocus()
+        if (appearing) visibilityChanged?.invoke()
     }
 
     /** Hides the bar: whatever shows if [key] is null, otherwise only the message with that key. */
@@ -141,6 +151,7 @@ class MessageBar(context: Context, private val views: TileViews) {
         buttons = emptyList()
         buttonRow.removeAllViews()
         view.visibility = View.GONE
+        visibilityChanged?.invoke()
     }
 
     /** Moves the progress bar of the message showing (one shown with a progress) to [percent]. */

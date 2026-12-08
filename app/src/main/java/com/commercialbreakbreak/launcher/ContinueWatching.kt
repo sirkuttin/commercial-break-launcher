@@ -188,10 +188,12 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
             root.addView(picture, FrameLayout.LayoutParams(match, match))
             Pictures.load(picture, item.picture, views.dp(HomeSizes.BANNER_WIDTH) * 2)
         }
-        // Dark towards the bottom, so the title reads on any picture.
+        // Dark towards the bottom, so the title reads on any picture, even a busy one with its own
+        // lettering (UX review P3): from clear at the tile's middle to black at 85% at the bottom.
+        // 52 dp is about 55% of the 92 dp tile, enough for a two-line title and the time left.
         root.addView(View(activity).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0xD0000000.toInt()))
-        }, FrameLayout.LayoutParams(match, views.dp(64), Gravity.BOTTOM))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0xD9000000.toInt()))
+        }, FrameLayout.LayoutParams(match, views.dp(52), Gravity.BOTTOM))
 
         badge(views, service)?.let { root.addView(it) }
 
@@ -203,7 +205,7 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
             addView(TextView(activity).apply {
                 text = item.title
                 setTextColor(Color.WHITE)
-                textSize = 13f
+                textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END

@@ -59,6 +59,7 @@ class HomeActivity : Activity() {
     private lateinit var messageBar: MessageBar
     private lateinit var cb2Tiles: Cb2Tiles
     private lateinit var flows: Cb2Flows
+    private lateinit var header: FrameLayout // the top bar and message bar, above the first row
     private lateinit var content: LinearLayout
     private lateinit var page: HomePage
     private lateinit var topRows: List<HomeRow>
@@ -106,19 +107,24 @@ class HomeActivity : Activity() {
         bottomRows = HomeRows.bottom(this)
         (topRows + middleRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
 
-        // The top bar scrolls away with the page; the first row title is 145 dp down. The message
-        // bar shares that space, so showing or hiding it never moves the rows.
+        // The top bar scrolls away with the page; the first row title is 110 dp down, or 145 while
+        // the message bar shows (it sits in this header and needs the room, see
+        // HomeSizes.FIRST_TITLE). So the bar appearing or going moves the rows by 35 dp:
+        // [headerChanged] resizes the header, and the page is placed again once it's laid out
+        // (settle and pageFor read the rows' live places, never a fixed 145).
+        header = FrameLayout(this).apply {
+            clipChildren = false
+            addView(topBar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+            addView(messageBar.view, MessageBar.place(views))
+        }
+        messageBar.visibilityChanged = { headerChanged() }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
             setPadding(0, 0, 0, views.dp(HomeSizes.PAGE_END))
-            addView(FrameLayout(context).apply {
-                clipChildren = false
-                addView(topBar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-                addView(messageBar.view, MessageBar.place(views))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.FIRST_TITLE)))
+            addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.firstTitle(false))))
         }
         page = HomePage(this).apply { addView(content) }
         // Whatever moved the focus (the D-pad, a rebuild, Home), the row and page follow it.
@@ -308,6 +314,18 @@ class HomeActivity : Activity() {
         val at = IntArray(2)
         view.getLocationOnScreen(at)
         return at[0] + view.width * view.scaleX / 2 // the location is the grown tile's corner
+    }
+
+    /**
+     * The message bar appeared or went: the header above the rows takes the height it needs (145
+     * dp with the bar, 110 without), and the page is placed again, without sliding, once laid
+     * out, so the focused row stays where [pageFor] puts it.
+     */
+    private fun headerChanged() {
+        val height = views.dp(HomeSizes.firstTitle(messageBar.current != null))
+        if (header.layoutParams.height == height) return
+        header.layoutParams = header.layoutParams.apply { this.height = height }
+        settleAfterLayout = settleAfterLayout ?: false
     }
 
     /** The row and the page follow [focused]: the row slides to show it, the page to show the row. */

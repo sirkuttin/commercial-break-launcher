@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -45,15 +46,10 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
         text: CharSequence? = null, code: String? = null,
     ) {
         val dialog = PanelDialog(activity)
-        val list = column(activity)
-        if (picture != null) list.addView(picture(picture, banner))
-        list.addView(TextView(activity).apply {
-            this.text = title
-            setTextColor(Color.WHITE)
-            textSize = 22f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(activity, 4), 0, 0, dp(activity, 24))
-        })
+        // The header (picture with the name beside it) stays put; only what's under it scrolls.
+        // An app's menu has six items and fits as it is, but All apps may add a seventh.
+        val header = header(title, picture, banner)
+        val list = column(activity).apply { setPadding(dp(activity, 32), 0, dp(activity, 32), dp(activity, 32)) }
         if (text != null || code != null) list.addView(explanation(text, code))
         val rows = items.map { item ->
             item(activity, item.title, item.description) {
@@ -62,7 +58,7 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
             }
         }
         rows.forEach { list.addView(it) }
-        dialog.setContentView(screen(activity, list, dim))
+        dialog.setContentView(screen(activity, list, dim, header))
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -99,11 +95,32 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
         }
     }
 
-    /** The tile's banner on a card, or its icon. */
+    /**
+     * The panel's top, pinned: the tile's [picture] 64 dp high with the [title] beside it (not
+     * under it, which cost 28 dp more and pushed the sixth item off the screen), or the title
+     * alone when there's no picture. UX review P5.
+     */
+    private fun header(title: String, picture: Drawable?, banner: Boolean): View = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(activity, 32), dp(activity, 32), dp(activity, 32), dp(activity, 16))
+        if (picture != null) addView(picture(picture, banner))
+        addView(TextView(activity).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            if (picture == null) setPadding(dp(activity, 4), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    /** The tile's banner on a card (114 × 64, 16:9), or its icon (64 × 64). */
     private fun picture(picture: Drawable, banner: Boolean): View {
         // Its own copy: one drawable shared by two views would be drawn at the other's size.
         val copy = picture.constantState?.newDrawable(activity.resources)?.mutate() ?: picture
-        val size = if (banner) LinearLayout.LayoutParams(dp(activity, 164), dp(activity, 92))
+        val size = if (banner) LinearLayout.LayoutParams(dp(activity, 114), dp(activity, 64))
         else LinearLayout.LayoutParams(dp(activity, 64), dp(activity, 64))
         return ImageView(activity).apply {
             setImageDrawable(copy)
@@ -112,7 +129,7 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
                 background = GradientDrawable().apply { setColor(Look.CARD); cornerRadius = dp(activity, 8).toFloat() }
                 clipToOutline = true
             }
-            layoutParams = size.apply { bottomMargin = dp(activity, 16); marginStart = dp(activity, 4) }
+            layoutParams = size.apply { marginEnd = dp(activity, 14) }
         }
     }
 
@@ -147,24 +164,36 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
             setPadding(dp(context, 32), dp(context, 40), dp(context, 32), dp(context, 32))
         }
 
-        /** The whole screen: [list] in a panel on the right, the rest dimmed if [dim]. */
-        fun screen(context: Context, list: View, dim: Boolean): View = FrameLayout(context).apply {
+        /**
+         * The whole screen: [list] in a panel on the right, the rest dimmed if [dim]. With a
+         * [header], it stays at the top and only [list] scrolls (if it's too tall for the screen).
+         */
+        fun screen(context: Context, list: View, dim: Boolean, header: View? = null): View = FrameLayout(context).apply {
             if (dim) setBackgroundColor(Look.DIM)
-            addView(ScrollView(context).apply {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
                 setBackgroundColor(Look.PANEL)
-                isFillViewport = true
-                addView(list)
+                if (header != null) addView(header)
+                addView(ScrollView(context).apply {
+                    isFillViewport = true
+                    addView(list)
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             }, FrameLayout.LayoutParams(dp(context, Look.PANEL_WIDTH), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         }
 
-        /** A focusable item: [title] and a smaller [description] under it, outlined when focused. */
+        /**
+         * A focusable item, [Look.ITEM_HEIGHT] dp high (more with a [description]): [title] and a
+         * smaller description under it, outlined when focused.
+         */
         fun item(context: Context, title: String, description: String?, onClick: () -> Unit): View = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
-            setPadding(dp(context, 20), dp(context, 14), dp(context, 20), dp(context, 14))
+            minimumHeight = dp(context, Look.ITEM_HEIGHT)
+            setPadding(dp(context, 20), dp(context, 8), dp(context, 20), dp(context, 8))
             background = GradientDrawable().apply { setColor(Look.ITEM); cornerRadius = dp(context, Look.ITEM_CORNER).toFloat() }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { bottomMargin = dp(context, 12) }
+                .apply { bottomMargin = dp(context, 8) }
             addView(TextView(context).apply {
                 text = title
                 setTextColor(Color.WHITE)

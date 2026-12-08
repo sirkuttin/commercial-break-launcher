@@ -33,6 +33,13 @@ The milestone-2 cards below are designed in [the home-screen spec](design/home-s
 
 ## Done
 
+### UX review must-fixes (2026-12-08)
+The four must-fix changes of [the UX review](design/ux-review-2026-12-07.md) and one follow-up, approved by the owner 2026-12-07 ("go for it"). Commit: see the git log ("UX review must-fixes"). Screenshots: review folder `2026-12-08-ux-fixes`.
+- **Focus ring (review section 3):** the white 3 dp ring now has a 2 dp #141416 ring directly inside it (corners 5 against 8); the moving state keeps its yellow outer ring with the same dark ring. Scale 110% and the 8 dp shadow unchanged. The simple version (both rings a `LayerDrawable` foreground over the banner's outer 5 dp) was taken: the Shield's banners spare the 5 dp, and the cleaner one drawn outside the tile needs a non-clipping parent for every tile. Tested on the Shield: Play Movies & TV (white banner) now shows a clear white frame, dark line, then the banner; Pandora, Favorites, All apps and the yellow Move state are fine.
+- **Rows higher (P1, option b):** the first row title is 110 dp down with no message, 145 while the message bar shows one. The price (spec 5.12): a message appearing moves the rows down 35 dp. Tested on the Shield (the real update bar was showing, then Later): the bar clears nothing and overlaps nothing at 145; at 110 the rows sit 35 dp higher, the Apps row title now fits on the first screen with its tiles starting at the bottom edge (not fully visible); the page still scrolls and the focus lands right after the bar goes.
+- **Side-panel menu (P5):** banner 64 dp high with the name beside it, items 44 dp, 8 dp apart; header pinned, only the items scroll. Tested on the Shield: Pandora's six items fit with "Hide from home screen" and its grey second line whole; the All apps menu fits too.
+- **Continue watching text (P3):** bottom gradient 52 dp, clear to black at 85%; title 14 sp. Tested on the Shield with the demo list: titles over busy thumbnails read clearly.
+
 ### QA fixes (2026-12-07)
 From the full QA report of 2026-12-07. Commits: "QA fixes: Sound shortcut hidden…" and the docs commit after it.
 - **Sound on the Shield:** its TV Settings declares the sound screen (`DisplaySoundActivity`) but the class isn't in its APK, so Select crashed TV Settings every time (reproduced; logcat read). TV shortcuts now also check that the target's class loads from its app, and leave the square out otherwise (no brand named). Sound is gone on the Shield and stays on the emulator. Tested on the Shield: row shows Sleep now, Wi-Fi, All TV settings, no crash.

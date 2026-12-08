@@ -64,9 +64,9 @@ A row appears only when it has something in it; no row ever shows an empty messa
 | Row title | 18 sp bold, white; its top is 30 above the tiles |
 | Space under each row's tiles (holds the focused tile's name) | 32 |
 | Focused tile's name | 17 sp, 10 below the tile, left-aligned with it (right-aligned with it when the tile is in the right half of the screen) |
-| First row title, page at the top | **145 from the top of the screen** ("rows lower") |
+| First row title, page at the top | **110 from the top of the screen** with nothing in the message bar, **145** while it shows a message (the bar needs the room; UX review P1, owner 2026-12-07). Was 145 always ("rows lower") |
 | Top bar | round buttons 44 at 12 from the top; clock 32 sp |
-| Focused tile | grows to 110%, white outline 3; while moving: yellow outline (#FFD400) |
+| Focused tile | grows to 110%, elevation 8; outline 3 white (#FFFFFF), with a dark ring 2 (#141416, corners 5 against the outer 8) directly inside it so it shows on near-white banners; while moving: the outer ring yellow (#FFD400), same dark ring. Drawn over the banner's outer 5 (UX review section 3) |
 | Phone app icon inside its square | 48, centred |
 | Square tile icon (shortcuts, inputs, buttons) | 32, label 11 sp under it, up to 2 lines |
 
@@ -79,7 +79,7 @@ Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. Th
 - **Left / Right:** along the row. No wrapping at either end. Left from the first tile and Right from the last tile do nothing (the same fix the top bar just got: never jump into another row).
 - **Up / Down:** to the row above or below, onto the tile whose centre is nearest horizontally. Up from the first row goes to the top bar (nearest button); Down from the top bar goes to the first row.
 - **Rows slide sideways** only as far as needed for the focused tile to show whole (as today).
-- **The page scrolls up and down:** at the top, the first row title is 145 dp down. While the focused row and its name fit on the screen with the page at the top, the page stays at the top. Otherwise the page moves so the focused row's tiles sit **246 dp** from the top of the screen (one row visible above, about one below), never past the end of the page. Smooth, about 200 ms.
+- **The page scrolls up and down:** at the top, the first row title is 110 dp down (145 while the message bar shows a message). While the focused row and its name fit on the screen with the page at the top, the page stays at the top. Otherwise the page moves so the focused row's tiles sit **246 dp** from the top of the screen (one row visible above, about one below), never past the end of the page. Smooth, about 200 ms.
 - **Home:** page to the top, focus on the **first favorite** (with no favorites: the first tile of the first row under Now playing). The focus never lands on the message bar or Now playing by itself. Same after the TV wakes from sleep (today's rule, with "first CB² service" replaced by "first favorite").
 - **Back on the home screen:** if the focus isn't on the first favorite, go there and scroll to the top. If it already is, nothing. **Hold Back:** the TV's Settings panel (unchanged).
 - **Back from an app:** focus on the tile that opened it, page scrolled so it shows.
@@ -132,7 +132,7 @@ Left: Search (mic), All apps (grid). Right: notifications bell (no count: Androi
 
 ### 5.4 Continue watching (from Commercial Break² only)
 
-**What you see:** a row of 164 × 92 tiles, newest first, at most 10: a picture of the show or video filling the tile (or a dark gradient if there's none), the service's banner small in the top-left corner (48 × 27), the title (13 sp bold, up to 2 lines, white with a shadow), the time left in 10.5 sp ("42 min left", or "Live" for a live channel), and a 4 dp progress bar along the bottom in #FFD54A (none for live).
+**What you see:** a row of 164 × 92 tiles, newest first, at most 10: a picture of the show or video filling the tile (or a dark gradient if there's none), the service's banner small in the top-left corner (48 × 27), the title (14 sp bold, up to 2 lines, white with a shadow) over a dark gradient behind the text (clear at the tile's middle to black at 85% at the bottom, 52 high), the time left in 10.5 sp ("42 min left", or "Live" for a live channel), and a 4 dp progress bar along the bottom in #FFD54A (none for live).
 
 **What it does:**
 - Select: opens that service in Commercial Break² at that item, where it was left.
@@ -183,7 +183,7 @@ No menu on these tiles.
 
 ### 5.8 The menu (hold Select, or the Menu button)
 
-A **side panel on the right** (like Settings: 380 dp wide, the home screen dimmed behind it), with the tile's banner (or icon) and name at the top, then the items as 18 sp rows; the focused item has a white outline. Back closes it. Items depend on the tile:
+A **side panel on the right** (like Settings: 380 dp wide, the home screen dimmed behind it), with the tile's banner (64 high, or its 64 × 64 icon) at the top with the name beside it, then the items as 18 sp rows, 44 high (more with a grey second line), 8 apart; the focused item has a white outline. An app's six items fit on the screen with the last one's outline whole. The picture and name stay pinned; if a menu ever has more items than fit, only the items scroll (UX review P5). Back closes it. Items depend on the tile:
 
 | Tile | Items, in order |
 |---|---|
@@ -227,12 +227,12 @@ The side panel as today, items in this order, each shown only when it applies:
 
 ### 5.12 The message bar
 
-One place for everything the launcher needs to tell you: a bar in the space between the top bar and the first row (the space "rows lower" made), 868 dp wide (margin to margin), 50 dp high, at 75 dp from the top, corners 8. Left: a 22 dp icon; then the message in 15 sp; right: at most two pill buttons (118 × 32 dp, 14 sp), the focused one white with dark text.
+One place for everything the launcher needs to tell you: a bar in the space between the top bar and the first row (the space between them), 868 dp wide (margin to margin), 50 dp high, at 75 dp from the top, corners 8. Left: a 22 dp icon; then the message in 15 sp; right: at most two pill buttons (118 × 32 dp, 14 sp), the focused one white with dark text.
 
 - **Normal** (blue-grey #26303F, blue icon): updates.
 - **Trouble** (brown #3B2B1D, orange icon): failures, no internet.
 - Only one message at a time; the newer one replaces the older.
-- The focus never moves to the bar by itself; Up from the first row reaches its buttons; Down from them goes to the first row. The bar doesn't move the rows (they start 145 dp down either way).
+- The focus never moves to the bar by itself; Up from the first row reaches its buttons; Down from them goes to the first row. The rows start 110 dp down with no message and 145 dp down while one shows, because the bar sits at 75 and is 50 high. The price of the smaller gap: **a message appearing moves the rows down 35 dp, and going moves them back up** (the page is placed again each time, so the focus stays right). The Apps row gets 35 dp nearer the first screen (UX review P1, option b; owner 2026-12-07).
 - A bar with a progress bar (a download) has no buttons.
 - Each message, its buttons and when it goes away are in section 7.
 
@@ -315,7 +315,8 @@ The bar goes away when the button's action succeeds, or with Close / after the n
 
 - Background as today (#141416), no wallpaper yet (separate proposed card).
 - Row titles 18 sp bold white; the "Came with the TV" sub-title in All apps 13 sp #9A9AA2.
-- Panels (menu, Settings): #202024, items #2A2A30 with corners 10, focused item white outline 3, dimmed home screen behind at 62% black.
+- Focus ring on tiles: white 3 outside, #141416 2 inside (see section 3); no glow, no colour.
+- Panels (menu, Settings): #202024, items #2A2A30 44 high with corners 10, focused item white outline 3, dimmed home screen behind at 62% black.
 - Yellow (#FFD54A) only for progress bars; yellow (#FFD400) outline only while moving a favorite.
 - No ads, no promoted content, ever.
 
@@ -323,7 +324,7 @@ The bar goes away when the button's action succeeds, or with Close / after the n
 
 ## 9. What changes in today's code
 
-- `HomeActivity`: remove the Commercial Break² row; add the auto-add rule to Favorites; new rows (Now playing, Continue watching, Inputs, TV shortcuts) behind their own cards; Apps row order (section 5.5) and its All apps tile; rows start 145 dp down; vertical page scrolling rule (section 4); Home/Back/after-sleep focus to the first favorite; Back to the top.
+- `HomeActivity`: remove the Commercial Break² row; add the auto-add rule to Favorites; new rows (Now playing, Continue watching, Inputs, TV shortcuts) behind their own cards; Apps row order (section 5.5) and its All apps tile; rows start 110 dp down (145 with a message in the bar); vertical page scrolling rule (section 4); Home/Back/after-sleep focus to the first favorite; Back to the top.
 - `AppMenu`: side panel instead of the centred dialog; "Hide" becomes "Hide from home screen"; All apps menu gains "Show on home screen".
 - `AllAppsActivity`: "Came with the TV" split; hidden apps shown dimmed.
 - `SettingsActivity`: "Commercial Break² services" and "Show what's playing" items.
