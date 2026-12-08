@@ -3,6 +3,7 @@ package com.commercialbreakbreak.launcher
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -29,11 +30,33 @@ class TvShortcuts(private val activity: Activity) : HomeRow {
         val pm = activity.packageManager
         return SHORTCUTS.mapNotNull { shortcut ->
             val intent = Intent(shortcut.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (pm.resolveActivity(intent, 0) == null) return@mapNotNull null
+            val target = pm.resolveActivity(intent, 0) ?: return@mapNotNull null
+            if (!exists(target.activityInfo)) return@mapNotNull null
             SquareTile(activity, views, shortcut.tag, shortcut.icon, shortcut.name, named) {
                 views.launch(intent, shortcut.name)
             }.view
         }
+    }
+
+    /**
+     * Whether the screen an intent resolved to can really be opened, not only declared. The
+     * NVIDIA Shield's TV Settings (build 13961458_4387.0822, seen 2026-12-07) lists Android's sound screen
+     * (`DisplaySoundActivity`) in its manifest, but the class isn't in its APK: Android starts it,
+     * TV Settings crashes, nothing opens, and every press repeats it. So a shortcut also needs the
+     * target's class to load from its app's code (loaded, not run). Done for every shortcut, with
+     * no brand named, so another box that ships a manifest entry without its class loses the
+     * square instead of showing one that does nothing. If the check itself can't be made (the
+     * app's code can't be opened from here) the shortcut stays, as before.
+     */
+    private fun exists(info: ActivityInfo): Boolean = try {
+        val theirs = activity.createPackageContext(
+            info.packageName, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY)
+        Class.forName(info.name, false, theirs.classLoader)
+        true
+    } catch (missing: ClassNotFoundException) {
+        false
+    } catch (other: Exception) {
+        true
     }
 
     private companion object {

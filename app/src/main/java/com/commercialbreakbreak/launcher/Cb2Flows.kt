@@ -39,6 +39,7 @@ class Cb2Flows(
     private var setupOpens: String? = null // the service to open once CB²'s setup is done
     private var setupAfterInstall = false // CB²'s setup runs because it was just installed
     private var release: Cb2Updates.Release? = null // the update being installed, for Try again
+    private var troublePurpose: Cb2Installer.Purpose? = null // what the failure in the message bar is about
 
     /** Commercial Break²'s services list changed (the user's choice, or set_up): rebuild. */
     private val observer = object : ContentObserver(main) {
@@ -287,6 +288,7 @@ class Cb2Flows(
      * sign-ins go with it, so only ever on the user's say), or Close.
      */
     private fun failed(purpose: Cb2Installer.Purpose, failure: Cb2Installer.Failure) {
+        troublePurpose = purpose
         val retry = release.takeIf { purpose == Cb2Installer.Purpose.UPDATE }
         val button: Pair<String, () -> Unit> = when (failure.button) {
             "Try again" -> "Try again" to { begin(purpose, retry) }
@@ -379,6 +381,7 @@ class Cb2Flows(
      * own build of CB² alone.
      */
     fun updateBar(cb2: Apps.Cb2) {
+        dropStaleTrouble(cb2)
         val busy = Cb2Installer.state.let {
             (it is Cb2Installer.State.Downloading && it.purpose == Cb2Installer.Purpose.UPDATE) ||
                 (it is Cb2Installer.State.Installing && it.purpose == Cb2Installer.Purpose.UPDATE)
@@ -404,6 +407,22 @@ class Cb2Flows(
                     toast("OK. It'll ask again tomorrow.")
                 },
             ), key = UPDATE))
+    }
+
+    /**
+     * Takes a failure off the message bar once what it was about is over, so it doesn't sit there
+     * until the launcher restarts: a failed install after Commercial Break² got installed some other
+     * way (the Play Store, or a developer turning the test extras off), a failed update after the
+     * update is no longer on offer. The ones that still apply keep their button.
+     */
+    private fun dropStaleTrouble(cb2: Apps.Cb2) {
+        if (bar.current?.key != TROUBLE) return
+        val over = when (troublePurpose) {
+            Cb2Installer.Purpose.INSTALL -> cb2.installed
+            Cb2Installer.Purpose.UPDATE -> !cb2.installed || Cb2Updates.available(activity, cb2.version) == null
+            null -> false
+        }
+        if (over) bar.hide(TROUBLE)
     }
 
     // ---- Helpers --------------------------------------------------------------------------------

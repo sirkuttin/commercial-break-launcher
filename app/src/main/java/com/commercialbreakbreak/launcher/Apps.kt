@@ -197,13 +197,14 @@ object Apps {
      * many have on Fire TV) are included too, marked as such. Left out: this launcher and the TV's
      * Settings app (Settings links to it). Commercial Break² itself (its picker) is in: its services
      * are in Favorites, but its own screen is where "Check for updates" and the rest live, and the
-     * owner looks for it among the apps (2026-11-30).
+     * owner looks for it among the apps (2026-11-30). Debug builds pretending CB² is missing
+     * ([Cb2Updates.debugMissing]) leave it out too, or the real one would still show.
      */
     fun installed(context: Context): List<Tile> {
         val pm = context.packageManager
         val tiles = LinkedHashMap<String, Tile>()
         val settings = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
-        val leftOut = setOfNotNull(context.packageName, settings)
+        val leftOut = setOfNotNull(context.packageName, settings, CB2.takeIf { Cb2Updates.debugMissing(context) })
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
             val query = Intent(Intent.ACTION_MAIN).addCategory(category)
             for (resolved in pm.queryIntentActivities(query, 0)) {
@@ -325,7 +326,8 @@ object Apps {
      */
     fun addNewServices(context: Context, services: List<Tile>): Boolean {
         val seen = prefs(context).getStringSet(SEEN_SERVICES, null).orEmpty()
-        val fresh = services.map { it.key }.filter { it !in seen }
+        val declined = declinedServices(context)
+        val fresh = services.map { it.key }.filter { it !in seen && it !in declined }
         if (fresh.isEmpty()) return false
         val favorites = favorites(context)
         val adding = fresh.filter { it !in favorites }
@@ -391,7 +393,19 @@ object Apps {
     fun favorites(context: Context): List<String> =
         prefs(context).getString(FAVORITES, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
+    /**
+     * Commercial Break² services the user removed from Favorites ([setFavorite]). A service never
+     * seen by [addNewServices] (CB²'s first-time choice isn't done yet, so none is added by then)
+     * would otherwise look new and be put back, so removing one has to be remembered here too: it
+     * stays removed, before and after that choice (home-screen spec 5.3).
+     */
+    fun declinedServices(context: Context): Set<String> =
+        prefs(context).getStringSet(DECLINED_SERVICES, null).orEmpty()
+
     fun setFavorite(context: Context, key: String, favorite: Boolean) {
+        if (!favorite && isService(key)) {
+            prefs(context).edit().putStringSet(DECLINED_SERVICES, declinedServices(context) + key).apply()
+        }
         val now = favorites(context).filter { it != key } + listOfNotNull(key.takeIf { favorite })
         saveFavorites(context, now)
     }
@@ -414,6 +428,7 @@ object Apps {
     private const val FAVORITES = "favorites"
     private const val APPS_ORDER = "appsOrder" // the Apps row, once the user moved an app in it
     private const val SEEN_SERVICES = "seenServices"
+    private const val DECLINED_SERVICES = "declinedServices" // services the user removed from Favorites
     private const val LABEL = "label|" // + a service's key: its name when last seen
     private const val TAG = "Apps"
 

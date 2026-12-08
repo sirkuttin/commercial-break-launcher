@@ -33,6 +33,15 @@ The milestone-2 cards below are designed in [the home-screen spec](design/home-s
 
 ## Done
 
+### QA fixes (2026-12-07)
+From the full QA report of 2026-12-07. Commits: "QA fixes: Sound shortcut hidden…" and the docs commit after it.
+- **Sound on the Shield:** its TV Settings declares the sound screen (`DisplaySoundActivity`) but the class isn't in its APK, so Select crashed TV Settings every time (reproduced; logcat read). TV shortcuts now also check that the target's class loads from its app, and leave the square out otherwise (no brand named). Sound is gone on the Shield and stays on the emulator. Tested on the Shield: row shows Sleep now, Wi-Fi, All TV settings, no crash.
+- **Remove from favorites before CB²'s first-time setup:** a removed service was put back at the front by the "chosen but not a favorite" rule. The launcher now remembers removed services (separately from "seen") and neither shows nor re-adds them; spec 5.3 says so. Tested on the emulator (set_up = 0): Remove takes Tubi off, Settings says "1 not in Favorites", adding it back puts it at the end, as the toast says.
+- **Held Select on tiles without a menu** (All apps, Get Commercial Break²) now does nothing, and the release doesn't open it. Tested on the emulator: held on All apps and on Get stays on Home; a plain Select on All apps still opens it.
+- **Spec 5.5** now says Commercial Break² itself is in the Apps row, as built.
+- **Debug extras:** `cb2_missing true` also hides the real CB² tile in Apps; a failure in the message bar goes by itself once it no longer applies (a real issue too: an install failure after CB² got installed another way). Tested on the emulator: forced failure, then extras off, and the bar cleared. Not tested: a failed update's message clearing.
+- **Not changed:** the white focus outline; `cb2_version` downloading an older GitHub release.
+
 ### Apps row: Move (2026-12-07)
 The owner, 2026-12-07: "the apps row has tiles that don't have an option to re-order. lets fix that." Commit: "Apps row: Move, like Favorites".
 - **Built:** every app tile in the Apps row (TV banners and phone-app squares) has Move in its menu, and it works as in Favorites: Left and Right move it, Select or Back puts it down, yellow outline meanwhile. The All apps tile has no menu and stays last. Until something is moved, the row keeps its own order; after a move the whole row's order is saved, and apps it doesn't list (newly installed, or shown again after Hide) go at the end, before All apps. Settings shows "Apps row order" ("Arranged by you. Select to sort it automatically again") once the row was arranged; Select puts it back and the item goes. An app that is both a favorite and in Apps moves only in the row it's moved in, and only that tile turns yellow (the home screen now remembers the row, and tells the tiles which one to outline, instead of going by the app's key).

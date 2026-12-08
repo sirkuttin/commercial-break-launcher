@@ -97,35 +97,34 @@ class TileViews(private val activity: Activity) {
         clipToOutline = true
         outlineProvider = ViewOutlineProvider.BACKGROUND
         setOnClickListener { onClick() }
-        if (menu != null) {
-            // Held Select is told by the key's repeats (or adb's long-press flag), not by View's
-            // long-click timer, which adb's quick long press never reaches. Its release then must
-            // not also open the app.
-            setOnKeyListener { _, keyCode, event ->
-                when {
-                    keyCode == KeyEvent.KEYCODE_MENU -> {
-                        if (event.action == KeyEvent.ACTION_UP) menu()
-                        true
-                    }
-                    keyCode !in SELECT_KEYS -> false
-                    // A new press (the menu's dialog usually gets the last one's release).
-                    event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !event.isLongPress -> {
-                        menuShown = false
-                        false
-                    }
-                    event.action == KeyEvent.ACTION_DOWN && (event.repeatCount > 0 || event.isLongPress) -> {
-                        if (!menuShown) {
-                            menuShown = true
-                            menu()
-                        }
-                        true
-                    }
-                    event.action == KeyEvent.ACTION_UP && menuShown -> {
-                        menuShown = false
-                        true
-                    }
-                    else -> false
+        // Held Select is told by the key's repeats (or adb's long-press flag), not by View's
+        // long-click timer, which adb's quick long press never reaches. Its release then must
+        // not also open the app. A tile without a menu takes a held Select the same way, but
+        // does nothing with it: it doesn't act as a plain Select (Menu does nothing there too).
+        setOnKeyListener { _, keyCode, event ->
+            when {
+                keyCode == KeyEvent.KEYCODE_MENU && menu != null -> {
+                    if (event.action == KeyEvent.ACTION_UP) menu()
+                    true
                 }
+                keyCode !in SELECT_KEYS -> false
+                // A new press (the menu's dialog usually gets the last one's release).
+                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !event.isLongPress -> {
+                    menuShown = false
+                    false
+                }
+                event.action == KeyEvent.ACTION_DOWN && (event.repeatCount > 0 || event.isLongPress) -> {
+                    if (!menuShown) {
+                        menuShown = true
+                        menu?.invoke()
+                    }
+                    true
+                }
+                event.action == KeyEvent.ACTION_UP && menuShown -> {
+                    menuShown = false
+                    true
+                }
+                else -> false
             }
         }
         setOnFocusChangeListener { view, hasFocus ->

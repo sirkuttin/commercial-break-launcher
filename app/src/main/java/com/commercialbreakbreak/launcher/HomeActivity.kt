@@ -350,7 +350,10 @@ class HomeActivity : Activity() {
         val getCb2 = !cb2.installed
         // Before CB²'s first-time choice (agreement, set_up = 0): its services show at the front of
         // Favorites without being added; Select runs its setup first (see Cb2Flows.serviceSelected).
-        val provisional = if (cb2.setUp) emptyList() else cb2.chosen.filter { it.key !in Apps.favorites(this) }
+        // Not the ones the user removed: they stay removed (spec 5.3), or Remove would do nothing.
+        val declined = Apps.declinedServices(this)
+        val provisional = if (cb2.setUp) emptyList()
+            else cb2.chosen.filter { it.key !in Apps.favorites(this) && it.key !in declined }
         val hidden = Apps.hidden(this)
         val apps = Apps.appsRowOrder(this, Apps.installed(this).filter { it.packageName !in hidden })
         val byKey = (services + apps).associateBy { it.key }
