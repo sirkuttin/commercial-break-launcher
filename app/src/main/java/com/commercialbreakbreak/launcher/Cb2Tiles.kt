@@ -146,7 +146,10 @@ class Cb2Tiles(private val context: Context, private val views: TileViews) {
         setPadding(views.dp(3), views.dp(2), views.dp(3), 0)
     }
 
-    private companion object {
-        val YELLOW = Color.rgb(0xff, 0xd5, 0x4a)
+    companion object {
+        /** The Get tile's tag, and the caption its row shows after the title while it's there (UX review P6). */
+        const val GET_TAG = "get-cb2"
+        const val GET_CAPTION = "Commercial Break² gives you ad-free YouTube, Tubi, Pluto TV, Paramount+ and Prime Video here."
+        private val YELLOW = Color.rgb(0xff, 0xd5, 0x4a)
     }
 }

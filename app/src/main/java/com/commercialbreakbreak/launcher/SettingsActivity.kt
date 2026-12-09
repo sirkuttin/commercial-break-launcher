@@ -120,6 +120,12 @@ class SettingsActivity : Activity() {
             textSize = 14f
             setPadding(dp(4), dp(24), 0, 0)
         })
+        list.addView(TextView(this).apply {
+            text = Hints.TEXT
+            setTextColor(Look.SUBTITLE)
+            textSize = 14f
+            setPadding(dp(4), dp(4), 0, 0)
+        })
         (list.getChildAt(1) as? View)?.requestFocus()
     }
 

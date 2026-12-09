@@ -4,11 +4,11 @@ Commercial Break Launcher is a home screen for Android TV. It puts your Commerci
 
 ![Commercial Break Launcher home screen](docs/guide/home-screen.png)
 
-The launcher has Favorites, Continue watching (when CB² provides items), Apps, TV shortcuts and a Now playing card when a supported app publishes a media session. There are no promoted films or apps on this home screen.
+The launcher has Favorites, Continue watching (when CB² provides items), Apps, TV shortcuts and a Now playing card when a supported app publishes a media session. It can install and update Commercial Break² for you, and a video playing in a CB² service goes into a corner window when you press Home, which the Now playing card controls. There are no ads, no promoted films or apps and no tracking on this home screen.
 
 ## Get it
 
-Download the APK from [GitHub Releases](https://github.com/sirkuttin/commercial-break-launcher/releases). For setup and use, see the [user guide](docs/guide.md).
+Download the APK from [GitHub Releases](https://github.com/sirkuttin/commercial-break-launcher/releases) (it needs Android 7.1 or newer, and is installed by hand). For setup and use, see the [user guide](docs/guide.md); for what's in the first release, the [0.9.0 release notes](docs/release-notes-0.9.0.md).
 
 On Android TV devices such as the NVIDIA Shield, Android can ask which home screen to use when you press Home. Google TV and Fire TV do not offer that choice; open the launcher like an app there for now.
 
