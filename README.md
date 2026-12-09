@@ -1,24 +1,28 @@
 # Commercial Break Launcher
 
-**A home screen for Android TV, Google TV and Fire TV, built around [Commercial Break²](https://github.com/sirkuttin/commercial-break-break): ad-free streaming apps first, your other apps below.**
+Commercial Break Launcher is a home screen for Android TV. It puts your Commercial Break² services in Favorites, with your other apps below. Commercial Break² (CB²) and the launcher are two separate apps.
 
-Early days: the home screen shows Favorites, with Commercial Break²'s services (Tubi, YouTube, Pluto TV, Paramount+) added by themselves, then the apps installed on the TV, then shortcuts to the TV's settings (Sleep now, Wi-Fi, Sound…). While music or a video plays in the background, a Now playing card at the top lets you pause it or skip. All apps lists everything, including apps you've hidden from the home screen. Where it's going is in the [plan](docs/plan.md) and the [backlog](docs/backlog.md).
+![Commercial Break Launcher home screen](docs/guide/home-screen.png)
 
-## Try it
+The launcher has Favorites, Continue watching (when CB² provides items), Apps, TV shortcuts and a Now playing card when a supported app publishes a media session. There are no promoted films or apps on this home screen.
 
-Build it (see [development](docs/development.md#build)) and install it with ADB:
+## Get it
 
+Download the APK from [GitHub Releases](https://github.com/sirkuttin/commercial-break-launcher/releases). For setup and use, see the [user guide](docs/guide.md).
+
+On Android TV devices such as the NVIDIA Shield, Android can ask which home screen to use when you press Home. Google TV and Fire TV do not offer that choice; open the launcher like an app there for now.
+
+Commercial Break² is a separate companion app: [get Commercial Break²](https://github.com/sirkuttin/commercial-break-break).
+
+## Build
+
+Use JDK 17 or newer and Android SDK platform 37. Set `sdk.dir` in the untracked `local.properties`, then run:
+
+```sh
+./gradlew assembleDebug
 ```
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
 
-On Android TV (e.g. the NVIDIA Shield) the next press of Home asks which home screen to use. Google TV and Fire TV don't offer that choice; until the launcher handles it (see the plan), open it like any app.
-
-Commercial Break²'s services need Commercial Break² installed; without it Favorites shows a "Get Commercial Break²" tile.
-
-## For developers
-
-How it works and how to build: **[docs/development.md](docs/development.md)**.
+The debug APK is written to `app/build/outputs/apk/debug/`. See [development notes](docs/development.md#build) for release signing and more.
 
 ## License
 
