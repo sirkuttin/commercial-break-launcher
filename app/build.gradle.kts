@@ -1,6 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
+
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+/** A release signing setting: launcher.<name> in local.properties, else the LAUNCHER_<NAME> environment variable. */
+fun releaseSigning(name: String): String? =
+    localProperties.getProperty("launcher.$name")
+        ?: System.getenv("LAUNCHER_" + name.replace(Regex("([A-Z])"), "_$1").uppercase())
 
 android {
     namespace = "com.commercialbreakbreak.launcher"
@@ -18,9 +29,31 @@ android {
         // No native code, so one APK runs on every TV, 64-bit and 32-bit ARM alike.
     }
 
+    // Release signing: the keystore and its passwords come from local.properties
+    // (launcher.storeFile, launcher.storePassword, launcher.keyAlias, launcher.keyPassword) or the
+    // environment (LAUNCHER_STORE_FILE, ...), never from the repo, as in Commercial Break². Android
+    // only installs an update signed with the same key, so once a release is out the key must
+    // never change, and it needs a backup of its own (see docs/development.md, Signing).
+    signingConfigs {
+        create("release") {
+            val storeFile = releaseSigning("storeFile")?.let { file(it) }
+            if (storeFile != null && storeFile.exists()) {
+                this.storeFile = storeFile
+                storePassword = releaseSigning("storePassword")
+                keyAlias = releaseSigning("keyAlias")
+                keyPassword = releaseSigning("keyPassword")
+            } else {
+                // Lets anyone build: such an APK can't update an installed release (another key).
+                logger.warn("WARNING: no release keystore (launcher.storeFile in local.properties or " +
+                    "LAUNCHER_STORE_FILE); release builds are signed with the debug keystore instead.")
+                initWith(getByName("debug"))
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Release signing and self-updates come with the first release (see docs/development.md).
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

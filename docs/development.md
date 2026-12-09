@@ -58,7 +58,7 @@ Requirements: JDK 17 or newer and the Android SDK (platform 37). `local.properti
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`. Release builds (`assembleRelease`) are shrunk with R8; their signing comes with the first release (milestone 3).
+The APK is written to `app/build/outputs/apk/debug/`. Release builds (`assembleRelease`) are shrunk with R8; they are signed with the launcher's release key when `launcher.storeFile`, `launcher.storePassword`, `launcher.keyAlias` and `launcher.keyPassword` are in `local.properties` (git-ignored) or the `LAUNCHER_STORE_FILE`, `LAUNCHER_STORE_PASSWORD`, `LAUNCHER_KEY_ALIAS` and `LAUNCHER_KEY_PASSWORD` environment variables. The keystore lives outside the repo. Without them the build warns and signs with the debug key: fine for trying it, but such an APK can't update a real release. **Signing:** Android installs an update only if it's signed with the same key as the installed app, so once a release is out the key can never change and a lost key means no TV can update; keep a backup of the keystore and its passwords somewhere other than this PC.
 
 Test devices: NVIDIA Shield TV 2017 (Android TV 11, `adb -s 192.168.12.101:5555`); design D was also checked on an onn 4K Pro (Google TV 14). A Fire TV test device is still to be settled (see the plan).
 
