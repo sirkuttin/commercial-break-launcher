@@ -94,6 +94,7 @@ class HomeActivity : Activity() {
         messageBar = MessageBar(this, views)
         cb2Tiles = Cb2Tiles(this, views)
         flows = Cb2Flows(this, views, messageBar, cb2Tiles) { focus -> refresh(force = focus != null, focus = focus) }
+        Hints.debugReset(this, intent) // debug builds only: --es hint_reset true
         if (Cb2Updates.debugExtras(this, intent)) Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
         // The bar's buttons are going while focused: the focus goes down to the first row.
         messageBar.focusLeaving = {
@@ -203,6 +204,7 @@ class HomeActivity : Activity() {
     /** Home while the home screen is showing: back to the first favorite, the page at the top. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        Hints.debugReset(this, intent) // debug builds only: --es hint_reset true
         if (Cb2Updates.debugExtras(this, intent)) {
             Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
             refresh(force = true)

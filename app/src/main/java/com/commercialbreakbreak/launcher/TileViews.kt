@@ -40,6 +40,7 @@ class TileViews(private val activity: Activity) {
      */
     var moving: View? = null
 
+    private val hints = Hints(activity, this)
     private var menuShown = false // Select is held on a tile and its menu opened (see frame)
 
     /**
@@ -103,6 +104,7 @@ class TileViews(private val activity: Activity) {
         // not also open the app. A tile without a menu takes a held Select the same way, but
         // does nothing with it: it doesn't act as a plain Select (Menu does nothing there too).
         setOnKeyListener { _, keyCode, event ->
+            hints.key()
             when {
                 keyCode == KeyEvent.KEYCODE_MENU && menu != null -> {
                     if (event.action == KeyEvent.ACTION_UP) menu()
@@ -133,6 +135,7 @@ class TileViews(private val activity: Activity) {
             view.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
             outline(view, hasFocus)
             view.elevation = if (hasFocus) dp(8).toFloat() else 0f
+            hints.focus(view, hasFocus)
             focused?.invoke(hasFocus)
         }
     }

@@ -91,6 +91,7 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
     val row = TileViews.Row(context, views.dp(HomeSizes.MARGIN))
     private val strip = LinearLayout(context)
     private val name = TextView(context)
+    private val caption = TextView(context) // grey, after the title
 
     /** The tiles, left to right: each is the focusable view itself. */
     var tiles: List<View> = emptyList()
@@ -101,15 +102,28 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
-        addView(TextView(context).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            // The text's own top 30 dp above the tiles, so a focused tile's growth never reaches it.
-            includeFontPadding = false
-            maxLines = 1
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
             setPadding(views.dp(HomeSizes.MARGIN), 0, views.dp(HomeSizes.MARGIN), 0)
+            addView(TextView(context).apply {
+                text = title
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                // The text's own top 30 dp above the tiles, so a focused tile's growth never reaches it.
+                includeFontPadding = false
+                maxLines = 1
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // Next to the title, on its baseline, so it moves nothing (see [setTiles]).
+            addView(caption.apply {
+                setTextColor(Look.SUBTITLE)
+                textSize = 13f
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                visibility = View.GONE
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = views.dp(16) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.TITLE_SPACE)))
         addView(row.apply {
             clipChildren = false
@@ -140,6 +154,11 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
      */
     fun setTiles(cards: List<View>) {
         tiles = cards
+        // Get Commercial Break²'s one-sentence caption, in the title line (UX review P6).
+        if (cards.any { it.tag == Cb2Tiles.GET_TAG }) {
+            caption.text = Cb2Tiles.GET_CAPTION
+            caption.visibility = View.VISIBLE
+        }
         cards.forEachIndexed { i, card ->
             val place = card.layoutParams as? LinearLayout.LayoutParams
                 ?: LinearLayout.LayoutParams(card.layoutParams ?: ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
