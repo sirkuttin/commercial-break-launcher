@@ -13,6 +13,7 @@ import android.text.style.StyleSpan
 import android.util.Log
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -71,8 +72,13 @@ class SettingsActivity : Activity() {
             })
         }
 
-        // The services chosen in Commercial Break² (all of them, for a CB² from before the agreement).
-        val missing = Apps.servicesNotInFavorites(this, Apps.cb2(this).chosen)
+        // The services chosen in Commercial Break² (all of them, for a CB² from before the agreement)
+        // that aren't in Favorites. Before CB²'s first-time setup the chosen ones show at the front
+        // of Favorites without being added (spec 5.3), so only the ones the user removed count then:
+        // otherwise this said "5 not in Favorites" over a row that showed all five.
+        val cb2State = Apps.cb2(this)
+        val declined = Apps.declinedServices(this)
+        val missing = Apps.servicesNotInFavorites(this, cb2State.chosen).filter { cb2State.setUp || it.key in declined }
         if (missing.isNotEmpty()) {
             list.addView(item("Commercial Break² services", "${missing.size} not in Favorites") { addServices(missing) })
         }
@@ -113,6 +119,16 @@ class SettingsActivity : Activity() {
             launch(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "TV settings")
         })
 
+        // With five or six items the version and the hint under them are below the screen's edge,
+        // and Android only scrolls to what has the focus: so the last item, once focused, takes
+        // the panel to its end, where those two lines are.
+        (0 until list.childCount).map { list.getChildAt(it) }.lastOrNull { it.isFocusable }?.let { last ->
+            val before = last.onFocusChangeListener
+            last.setOnFocusChangeListener { view, hasFocus ->
+                before?.onFocusChange(view, hasFocus)
+                if (hasFocus) (list.parent as? ScrollView)?.post { (list.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
+            }
+        }
         list.addView(TextView(this).apply {
             text = "Commercial Break Launcher ${packageManager.getPackageInfo(packageName, 0).versionName}"
             setTextColor(Color.WHITE)
