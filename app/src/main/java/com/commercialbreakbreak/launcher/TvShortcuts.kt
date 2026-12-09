@@ -47,16 +47,39 @@ class TvShortcuts(private val activity: Activity) : HomeRow {
      * no brand named, so another box that ships a manifest entry without its class loses the
      * square instead of showing one that does nothing. If the check itself can't be made (the
      * app's code can't be opened from here) the shortcut stays, as before.
+     *
+     * The answer is kept per app update: opening another app's code and loading a class from it is
+     * real work, and the home screen rebuilds often, so the check runs once for each version of
+     * the TV's Settings app rather than on every rebuild. Its own last-update time keys the answer,
+     * so an update that adds (or drops) a screen is checked again; an unanswered check is never
+     * kept.
      */
-    private fun exists(info: ActivityInfo): Boolean = try {
-        val theirs = activity.createPackageContext(
-            info.packageName, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY)
-        Class.forName(info.name, false, theirs.classLoader)
-        true
-    } catch (missing: ClassNotFoundException) {
-        false
-    } catch (other: Exception) {
-        true
+    private fun exists(info: ActivityInfo): Boolean {
+        val version = try {
+            activity.packageManager.getPackageInfo(info.packageName, 0).lastUpdateTime
+        } catch (gone: Exception) {
+            null
+        }
+        val prefs = activity.getSharedPreferences("tv-shortcuts", Context.MODE_PRIVATE)
+        if (version != null) {
+            prefs.getString(info.name, null)?.split('|')?.takeIf { it.size == 2 }?.let { (from, answer) ->
+                if (from == version.toString()) return answer == "yes"
+            }
+        }
+        val answer = try {
+            val theirs = activity.createPackageContext(
+                info.packageName, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY)
+            Class.forName(info.name, false, theirs.classLoader)
+            true
+        } catch (missing: ClassNotFoundException) {
+            false
+        } catch (other: Exception) {
+            return true
+        }
+        if (version != null) {
+            prefs.edit().putString(info.name, "$version|${if (answer) "yes" else "no"}").apply()
+        }
+        return answer
     }
 
     private companion object {
