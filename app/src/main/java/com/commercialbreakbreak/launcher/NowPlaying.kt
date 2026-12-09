@@ -210,7 +210,9 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         val app = App(controller.packageName)
         val cards = mutableListOf(card(views, controller, app, named))
 
-        val square = SquareTile(activity, views, "nowplaying|playpause", R.drawable.ic_pause, "Pause", named) {
+        // The squares say what they do themselves: no name under the row (UX review P4).
+        val unnamed: (String) -> (Boolean) -> Unit = { { } }
+        val square = SquareTile(activity, views, "nowplaying|playpause", R.drawable.ic_pause, "Pause", unnamed) {
             val c = current ?: return@SquareTile
             val playing = isPlaying(c.playbackState)
             if (playing) c.transportControls.pause() else c.transportControls.play()
@@ -226,7 +228,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         cards += square.view
 
         if (canSkip(controller.playbackState)) {
-            cards += SquareTile(activity, views, "nowplaying|next", R.drawable.ic_skip_next, "Next", named) {
+            cards += SquareTile(activity, views, "nowplaying|next", R.drawable.ic_skip_next, "Next", unnamed) {
                 val c = current ?: return@SquareTile
                 c.transportControls.skipToNext()
                 if (isVideo(c)) open(views, c, App(c.packageName))
@@ -234,7 +236,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         }
 
         if (canClose(controller)) {
-            cards += SquareTile(activity, views, "nowplaying|close", R.drawable.ic_close, "Close", named) {
+            cards += SquareTile(activity, views, "nowplaying|close", R.drawable.ic_close, "Close", unnamed) {
                 // Commercial Break² then closes its corner window and ends the session, as when the
                 // window is closed from the TV's own picture-in-picture menu; the session going takes
                 // the card with it (and the focus moves to the next row, see HomeActivity.sameTile).
@@ -312,7 +314,8 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(4), Gravity.BOTTOM))
         }
-        return views.frame(face, "nowplaying|card", views.dp(CARD_WIDTH), views.dp(CARD_HEIGHT), null, named(app.label)) {
+        // No name under the row: the card already says the title and the app (UX review P4).
+        return views.frame(face, "nowplaying|card", views.dp(CARD_WIDTH), views.dp(CARD_HEIGHT), null, null) {
             open(views, controller, app)
         }
     }

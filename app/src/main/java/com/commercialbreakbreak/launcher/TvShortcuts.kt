@@ -99,7 +99,7 @@ class TvShortcuts(private val activity: Activity) : HomeRow {
 }
 
 /**
- * A 92 × 92 square with a 32 dp icon and an 11 sp label under it (up to two lines), as the TV
+ * A 92 × 92 square with a 32 dp icon and a 12 sp label under it (up to two lines), as the TV
  * shortcuts and Now playing's buttons are drawn (spec section 3). No menu. Its icon and name can
  * change while it shows ([set]), so Now playing's Pause can turn into Play at once, without
  * rebuilding the home screen; the name under the row follows if the square has the focus.
@@ -110,7 +110,7 @@ class SquareTile(
 ) {
     private val image = ImageView(context)
     private val label: TextView = views.label(name).apply {
-        textSize = 11f
+        textSize = 12f
         maxLines = 2
         setPadding(views.dp(4), views.dp(4), views.dp(4), 0)
     }

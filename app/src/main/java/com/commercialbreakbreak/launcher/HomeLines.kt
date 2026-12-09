@@ -41,7 +41,7 @@ object HomeSizes {
     /** The header's height for the page: [FIRST_TITLE_WITH_BAR] while a message shows, else [FIRST_TITLE]. */
     fun firstTitle(messageShowing: Boolean) = if (messageShowing) FIRST_TITLE_WITH_BAR else FIRST_TITLE
     const val FOCUSED_ROW = 246 // where the focused row's tiles sit once the page has to move
-    const val PAGE_END = 20 // below the last row
+    const val PAGE_END = 32 // below the last row: 12 more than before, so a TV that crops its edge leaves the last row clear (UX review P12)
 }
 
 /**

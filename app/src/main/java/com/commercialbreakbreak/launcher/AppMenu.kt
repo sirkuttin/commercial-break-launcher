@@ -104,7 +104,7 @@ class AppMenu(private val activity: Activity, private val views: TileViews, priv
         changed(tile.key)
         toast(when {
             favorite -> "${tile.label} added to Favorites, at the end of the row."
-            tile.service -> "${tile.label} removed. Add it back from the gear: Settings, Commercial Break² services."
+            tile.service -> "${tile.label} removed. Add it back in Settings."
             else -> "${tile.label} removed from Favorites."
         })
     }
