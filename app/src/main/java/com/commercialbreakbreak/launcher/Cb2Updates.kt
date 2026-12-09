@@ -92,8 +92,24 @@ object Cb2Updates {
     fun fetch(context: Context): Release {
         prefs(context).edit().putLong(CHECKED, System.currentTimeMillis()).apply()
         if (debugFail(context, "network")) throw NoRelease(reached = false)
-        val text = try {
-            val connection = URL(api(context)).openConnection() as HttpURLConnection
+        val text = get(api(context))
+        val release = try {
+            release(JSONObject(text), downloads(context), "commercial-break-break-v")
+        } catch (e: Exception) {
+            Log.w(TAG, "GitHub's answer isn't a release", e)
+            null
+        } ?: throw NoRelease(reached = true)
+        prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).apply()
+        return release
+    }
+
+    /**
+     * The text GitHub answers [url] with (also used by [LauncherUpdates]). Throws [NoRelease]: reached
+     * (404) or not (offline, refused, anything but 200). Blocks.
+     */
+    fun get(url: String): String {
+        try {
+            val connection = URL(url).openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
@@ -102,7 +118,7 @@ object Cb2Updates {
                 // 404: the repo has no release (reached, nothing to get); anything else: not reached.
                 if (code == HttpURLConnection.HTTP_NOT_FOUND) throw NoRelease(reached = true)
                 if (code != HttpURLConnection.HTTP_OK) throw NoRelease(reached = false)
-                connection.inputStream.use { it.readBytes().decodeToString() }
+                return connection.inputStream.use { it.readBytes().decodeToString() }
             } finally {
                 connection.disconnect()
             }
@@ -112,23 +128,18 @@ object Cb2Updates {
             Log.w(TAG, "GitHub can't be reached", e)
             throw NoRelease(reached = false)
         }
-        val release = try {
-            release(JSONObject(text), downloads(context))
-        } catch (e: Exception) {
-            Log.w(TAG, "GitHub's answer isn't a release", e)
-            null
-        } ?: throw NoRelease(reached = true)
-        prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).apply()
-        return release
     }
 
-    /** One release of GitHub's answer, if its tag is a version and it has the APK from [downloads]. */
-    private fun release(json: JSONObject, downloads: String): Release? {
+    /**
+     * One release of GitHub's answer, if its tag is a version and it has the APK
+     * `<assetPrefix><version>.apk` from [downloads].
+     */
+    fun release(json: JSONObject, downloads: String, assetPrefix: String): Release? {
         if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
         val version = json.optString("tag_name").removePrefix("v")
         if (numbers(version) == null) return null
         val assets = json.optJSONArray("assets") ?: return null
-        val name = "commercial-break-break-v$version.apk"
+        val name = "$assetPrefix$version.apk"
         val url = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
             .firstOrNull { it.optString("name") == name }?.optString("browser_download_url")
         return url?.takeIf { it.startsWith(downloads) }?.let { Release(version, it) }

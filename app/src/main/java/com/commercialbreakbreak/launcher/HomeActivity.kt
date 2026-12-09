@@ -94,7 +94,7 @@ class HomeActivity : Activity() {
         messageBar = MessageBar(this, views)
         cb2Tiles = Cb2Tiles(this, views)
         flows = Cb2Flows(this, views, messageBar, cb2Tiles) { focus -> refresh(force = focus != null, focus = focus) }
-        if (Cb2Updates.debugExtras(this, intent)) Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
+        if (debugExtras(intent)) Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
         // The bar's buttons are going while focused: the focus goes down to the first row.
         messageBar.focusLeaving = {
             val from = currentFocus
@@ -200,10 +200,17 @@ class HomeActivity : Activity() {
         super.onStop()
     }
 
+    /** The debug builds' test extras for CB²'s and the launcher's own updates (both read, whichever the intent has). */
+    private fun debugExtras(intent: Intent): Boolean {
+        val cb2 = Cb2Updates.debugExtras(this, intent)
+        val launcher = LauncherUpdates.debugExtras(this, intent)
+        return cb2 || launcher
+    }
+
     /** Home while the home screen is showing: back to the first favorite, the page at the top. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (Cb2Updates.debugExtras(this, intent)) {
+        if (debugExtras(intent)) {
             Toast.makeText(this, "Commercial Break² test settings changed", Toast.LENGTH_SHORT).show()
             refresh(force = true)
         }

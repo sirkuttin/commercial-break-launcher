@@ -26,6 +26,10 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Testing the launcher's own update (docs/development.md): -PtestVersion=0.9.1 -PtestVersionCode=99
+        // builds this same app as another version. Never used for a release (tools/release.ps1 reads the lines above).
+        (findProperty("testVersion") as String?)?.let { versionName = it }
+        (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
         // No native code, so one APK runs on every TV, 64-bit and 32-bit ARM alike.
     }
 

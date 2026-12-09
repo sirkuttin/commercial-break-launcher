@@ -27,6 +27,11 @@ import java.security.MessageDigest
  *   ("install unknown apps", `REQUEST_INSTALL_PACKAGES`); Android then asks its own question
  *   ("Do you want to install this app?", or "...an update to this existing app?").
  *
+ * The same machinery updates the launcher itself ([Purpose.SELF], from [LauncherUpdates]): the APK
+ * must be `com.commercialbreakbreak.launcher` signed with the launcher's release key
+ * ([LAUNCHER_CERT]; a debug build also accepts its own key, so a test server can serve it).
+ * Installing replaces the running app, so Android ends it and the new version starts fresh.
+ *
  * One download at a time, on a background thread. It lives here, not in the home screen, so it
  * carries on while the user opens other apps. The home screen listens ([listener]) and reads
  * [state] (for the tile's or the bar's progress) and [takeOutcome] (what happened: done,
@@ -35,8 +40,8 @@ import java.security.MessageDigest
  */
 object Cb2Installer {
 
-    /** Why the download runs: the Get Commercial Break² tile, or the update bar. */
-    enum class Purpose { INSTALL, UPDATE }
+    /** Why the download runs: the Get Commercial Break² tile, CB²'s update bar, or the launcher's own update. */
+    enum class Purpose { INSTALL, UPDATE, SELF }
 
     /**
      * What went wrong, and the message bar's words and button (spec 7.2). [button] null: the bar
@@ -50,6 +55,11 @@ object Cb2Installer {
         NO_SPACE("The TV is out of space for Commercial Break². Free some space, then try again.", "Try again"),
         OTHER_COPY("Your Commercial Break² was installed from a different copy; uninstall it first.", "Uninstall"),
         OLD_ANDROID("Commercial Break² needs Android 8 or newer.", null),
+        /** The launcher's own update, from a copy that isn't signed with the release key: Android would refuse it. */
+        LAUNCHER_COPY("This copy of Commercial Break Launcher didn't come from a release, so it can't update itself.", null);
+
+        /** The message for [purpose]: the launcher's own update says Commercial Break Launcher where the others say CB². */
+        fun text(purpose: Purpose) = if (purpose == Purpose.SELF) text.replace("Commercial Break²", "Commercial Break Launcher") else text
     }
 
     /** What the installer is doing. */
@@ -76,6 +86,11 @@ object Cb2Installer {
      * "Signing"): 8b:f1:b4:09:…:a9:a3.
      */
     private const val CB2_CERT = "8bf1b4095e4fa98f1930c6786a1559b192737b8784a5576d8bd0f084929ea9a3"
+    /**
+     * SHA-256 of the launcher's release signing certificate (docs/development.md, "Signing"):
+     * d0:7d:7b:1d:...:57:1d:d9.
+     */
+    private const val LAUNCHER_CERT = "d07d7b1d52688bbb540a3a8d1a572f6f7f084340947529f28660641bd8571dd9"
     private const val TAG = "Cb2Installer"
     private const val EXTRA_PURPOSE = "purpose"
     /** PackageInstaller.ACTION_CONFIRM_INSTALL (a system API). */
@@ -97,29 +112,49 @@ object Cb2Installer {
     /** What happened last, taken (so it's shown once), or null. */
     fun takeOutcome(): Outcome? = outcome.also { outcome = null }
 
+    /** What is being installed: its package, the certificates it may be signed with, where it comes from, the cache file. */
+    private class Target(val pkg: String, val certs: Set<String>, val downloads: String, val file: String)
+
+    private fun target(context: Context, purpose: Purpose): Target =
+        if (purpose == Purpose.SELF) {
+            // A debug build also accepts its own key (a test server serves a build signed with the same debug key).
+            val own = if (LauncherUpdates.debuggable(context)) ownCertificates(context) else emptySet()
+            Target(context.packageName, setOf(LAUNCHER_CERT) + own, LauncherUpdates.downloads(context), "launcher.apk")
+        } else {
+            Target(Apps.CB2, setOf(CB2_CERT), Cb2Updates.downloads(context), "cb2.apk")
+        }
+
+    private fun ownCertificates(context: Context): Set<String> = try {
+        certificates(context.packageManager.getPackageInfo(context.packageName, signingFlag()))
+    } catch (e: PackageManager.NameNotFoundException) {
+        emptySet()
+    }
+
     /**
-     * Downloads and installs [release] ([Cb2Updates.Release]; null: the latest, asked from GitHub
-     * first). Does nothing while a download runs. The caller checks first that the TV lets the
+     * Downloads and installs [release] ([Cb2Updates.Release]; null: CB²'s latest, asked from GitHub
+     * first; the launcher's own update always has one). Does nothing while a download runs. The caller checks first that the TV lets the
      * launcher install apps (Android 8+).
      */
     fun start(context: Context, purpose: Purpose, release: Cb2Updates.Release?) {
         if (busy) return
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT < 26) return finish(Outcome.Failed(purpose, Failure.OLD_ANDROID))
+        if (purpose == Purpose.SELF && release == null) return finish(Outcome.Failed(purpose, Failure.NO_RELEASE))
+        val target = target(app, purpose)
         set(State.Downloading(purpose, release?.version, -1))
         Thread {
             try {
-                otherCopy(app)?.let { throw Problem(it) }
+                otherCopy(app, purpose, target)?.let { throw Problem(it) }
                 val found = release ?: try {
                     Cb2Updates.fetch(app)
                 } catch (e: Cb2Updates.NoRelease) {
                     throw Problem(if (e.reached) Failure.NO_RELEASE else Failure.OFFLINE)
                 }
                 set(State.Downloading(purpose, found.version, -1))
-                val file = download(app, found) { percent -> set(State.Downloading(purpose, found.version, percent)) }
-                verify(app, file)
+                val file = download(app, found, target) { percent -> set(State.Downloading(purpose, found.version, percent)) }
+                verify(app, file, target)
                 set(State.Installing(purpose, found.version))
-                commit(app, file, purpose)
+                commit(app, file, purpose, target)
             } catch (e: Problem) {
                 Log.w(TAG, "${purpose.name.lowercase()} failed: ${e.failure}", e.cause)
                 finish(Outcome.Failed(purpose, e.failure))
@@ -172,21 +207,22 @@ object Cb2Installer {
      * A Commercial Break² is installed that isn't signed with CB²'s release key (a copy built
      * elsewhere): Android won't replace it with the release, so say so before downloading.
      */
-    private fun otherCopy(context: Context): Failure? {
+    private fun otherCopy(context: Context, purpose: Purpose, target: Target): Failure? {
         val installed = try {
-            context.packageManager.getPackageInfo(Apps.CB2, signingFlag())
+            context.packageManager.getPackageInfo(target.pkg, signingFlag())
         } catch (e: PackageManager.NameNotFoundException) {
             return null
         }
         val certs = certificates(installed)
-        return if (certs.isNotEmpty() && CB2_CERT !in certs) Failure.OTHER_COPY else null
+        if (certs.isEmpty() || certs.any { it in target.certs }) return null
+        return if (purpose == Purpose.SELF) Failure.LAUNCHER_COPY else Failure.OTHER_COPY
     }
 
     /** Downloads [release]'s APK into the cache, telling [progress] each new percent. */
-    private fun download(context: Context, release: Cb2Updates.Release, progress: (Int) -> Unit): File {
+    private fun download(context: Context, release: Cb2Updates.Release, target: Target, progress: (Int) -> Unit): File {
         if (Cb2Updates.debugFail(context, "network")) throw Problem(Failure.OFFLINE)
-        if (!release.apkUrl.startsWith(Cb2Updates.downloads(context))) throw Problem(Failure.BAD_DOWNLOAD)
-        val file = File(context.cacheDir, "cb2.apk")
+        if (!release.apkUrl.startsWith(target.downloads)) throw Problem(Failure.BAD_DOWNLOAD)
+        val file = File(context.cacheDir, target.file)
         try {
             val connection = URL(release.apkUrl).openConnection() as HttpURLConnection
             try {
@@ -227,22 +263,22 @@ object Cb2Installer {
     }
 
     /**
-     * Checks the download is Commercial Break², signed with its release key, and not older than
-     * the one installed. Android 8 and 9 may not say who signed a file that isn't installed: then
+     * Checks the download is the app that was asked for (Commercial Break² or the launcher), signed
+     * with its release key, and not older than the one installed. Android 8 and 9 may not say who signed a file that isn't installed: then
      * the address (CB²'s GitHub releases, over HTTPS) and the package name have to do, and Android
      * itself refuses an update signed differently.
      */
-    private fun verify(context: Context, file: File) {
+    private fun verify(context: Context, file: File, target: Target) {
         val pm = context.packageManager
         val archive = pm.getPackageArchiveInfo(file.path, signingFlag())
-        val installed = try { pm.getPackageInfo(Apps.CB2, 0) } catch (e: PackageManager.NameNotFoundException) { null }
+        val installed = try { pm.getPackageInfo(target.pkg, 0) } catch (e: PackageManager.NameNotFoundException) { null }
         val certs = archive?.let { certificates(it) }.orEmpty()
         val problem = when {
             Cb2Updates.debugFail(context, "verify") -> "debug: told to fail"
             archive == null -> "not an APK"
-            archive.packageName != Apps.CB2 -> "not Commercial Break² but ${archive.packageName}"
+            archive.packageName != target.pkg -> "not ${target.pkg} but ${archive.packageName}"
             certs.isEmpty() && Build.VERSION.SDK_INT >= 28 -> "no signing certificate"
-            certs.isNotEmpty() && CB2_CERT !in certs -> "signed with another key: $certs"
+            certs.isNotEmpty() && certs.none { it in target.certs } -> "signed with another key: $certs"
             installed != null && archive.longVersion() < installed.longVersion() -> "older than the installed one"
             else -> null
         }
@@ -255,11 +291,11 @@ object Cb2Installer {
     }
 
     /** Hands the APK to PackageInstaller; its answers come to [StatusReceiver]. */
-    private fun commit(context: Context, file: File, purpose: Purpose) {
+    private fun commit(context: Context, file: File, purpose: Purpose, target: Target) {
         try {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setAppPackageName(Apps.CB2)
+                setAppPackageName(target.pkg)
                 setSize(file.length())
                 // Android 12+ may update an app the launcher installed without asking again (the user chose Update).
                 if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -298,7 +334,11 @@ object Cb2Installer {
                 PackageInstaller.STATUS_SUCCESS -> Outcome.Done(purpose)
                 PackageInstaller.STATUS_FAILURE_ABORTED -> Outcome.Cancelled(purpose)
                 PackageInstaller.STATUS_FAILURE_CONFLICT ->
-                    Outcome.Failed(purpose, if (Apps.cb2Installed(context, real = true)) Failure.OTHER_COPY else Failure.REFUSED)
+                    Outcome.Failed(purpose, when {
+                        purpose == Purpose.SELF -> Failure.LAUNCHER_COPY
+                        Apps.cb2Installed(context, real = true) -> Failure.OTHER_COPY
+                        else -> Failure.REFUSED
+                    })
                 PackageInstaller.STATUS_FAILURE_STORAGE -> Outcome.Failed(purpose, Failure.NO_SPACE)
                 PackageInstaller.STATUS_FAILURE_INVALID -> Outcome.Failed(purpose, Failure.BAD_DOWNLOAD)
                 else -> Outcome.Failed(purpose, Failure.REFUSED)

@@ -21,7 +21,8 @@ import android.widget.Toast
  * The home screen's Commercial Break² flows (home-screen spec section 7): installing it from the
  * Get Commercial Break² tile (7.1), its first-time setup and back home (7.1 steps 5 and 6; a
  * service tile before CB² is set up), updates in the message bar (7.3), CB² too old for the
- * agreement (7.4), and what each failure says (7.2). The downloading and installing itself is
+ * agreement (7.4), and what each failure says (7.2); also the launcher's own update, offered in the
+ * same bar (7.3, `Purpose.SELF`, GitHub is [LauncherUpdates]'). The downloading and installing itself is
  * [Cb2Installer]'s; GitHub is [Cb2Updates]'.
  *
  * [refresh] rebuilds the home screen, focusing the tile with the given key (if any).
@@ -87,6 +88,10 @@ class Cb2Flows(
         if (Build.VERSION.SDK_INT >= 26 && Apps.cb2Installed(activity)) {
             Cb2Updates.checkDaily(activity, { main.post(it) }) { if (resumed) refresh(null) }
         }
+        // The launcher's own releases, whether or not CB² is installed.
+        if (Build.VERSION.SDK_INT >= 26) {
+            LauncherUpdates.checkDaily(activity, { main.post(it) }) { if (resumed) refresh(null) }
+        }
     }
 
     fun pause() {
@@ -147,7 +152,11 @@ class Cb2Flows(
             text.append(name, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             text.append(", then press Back. The download starts by itself.")
         }
-        val title = if (purpose == Cb2Installer.Purpose.UPDATE) "Update Commercial Break²" else "Install Commercial Break²"
+        val title = when (purpose) {
+            Cb2Installer.Purpose.UPDATE -> "Update Commercial Break²"
+            Cb2Installer.Purpose.SELF -> "Update Commercial Break Launcher"
+            Cb2Installer.Purpose.INSTALL -> "Install Commercial Break²"
+        }
         SidePanel(activity).show(title, null, false, listOf(
             SidePanel.Item("Open the setting") { askPermission(purpose, release) },
             SidePanel.Item("Not now") {},
@@ -222,10 +231,10 @@ class Cb2Flows(
     private fun showUpdateProgress() {
         val state = Cb2Installer.state
         val (text, percent) = when {
-            state is Cb2Installer.State.Downloading && state.purpose == Cb2Installer.Purpose.UPDATE ->
-                "Downloading Commercial Break² ${state.version ?: ""}…".replace(" …", "…") to state.percent
-            state is Cb2Installer.State.Installing && state.purpose == Cb2Installer.Purpose.UPDATE ->
-                "Installing Commercial Break² ${state.version ?: ""}…".replace(" …", "…") to 100
+            state is Cb2Installer.State.Downloading && state.purpose != Cb2Installer.Purpose.INSTALL ->
+                "Downloading ${appName(state.purpose)} ${state.version ?: ""}…".replace(" …", "…") to state.percent
+            state is Cb2Installer.State.Installing && state.purpose != Cb2Installer.Purpose.INSTALL ->
+                "Installing ${appName(state.purpose)} ${state.version ?: ""}…".replace(" …", "…") to 100
             else -> {
                 bar.hide(PROGRESS)
                 return
@@ -259,6 +268,12 @@ class Cb2Flows(
             }
             is Cb2Installer.Outcome.Done -> {
                 bar.hide(TROUBLE)
+                if (outcome.purpose == Cb2Installer.Purpose.SELF) {
+                    // Usually never seen: installing the launcher ends this very app.
+                    bar.hide(LAUNCHER_UPDATE)
+                    refresh(null)
+                    return toast("Commercial Break Launcher is up to date.")
+                }
                 Cb2Updates.debugInstalled(activity)
                 if (install) {
                     refresh(null)
@@ -272,6 +287,10 @@ class Cb2Flows(
             is Cb2Installer.Outcome.Cancelled -> {
                 if (install) {
                     toast("Install cancelled. Select Get Commercial Break² to try again.")
+                } else if (outcome.purpose == Cb2Installer.Purpose.SELF) {
+                    LauncherUpdates.later(activity)
+                    bar.hide(LAUNCHER_UPDATE)
+                    toast("Update cancelled. It'll ask again tomorrow.")
                 } else {
                     Cb2Updates.later(activity)
                     bar.hide(UPDATE)
@@ -289,7 +308,7 @@ class Cb2Flows(
      */
     private fun failed(purpose: Cb2Installer.Purpose, failure: Cb2Installer.Failure) {
         troublePurpose = purpose
-        val retry = release.takeIf { purpose == Cb2Installer.Purpose.UPDATE }
+        val retry = release.takeIf { purpose != Cb2Installer.Purpose.INSTALL }
         val button: Pair<String, () -> Unit> = when (failure.button) {
             "Try again" -> "Try again" to { begin(purpose, retry) }
             "Open settings" -> "Open settings" to {
@@ -302,7 +321,7 @@ class Cb2Flows(
             }
             else -> "Close" to { bar.hide(TROUBLE) }
         }
-        bar.show(MessageBar.Message(MessageBar.Kind.TROUBLE, R.drawable.ic_error, failure.text, buttons = listOf(button), key = TROUBLE))
+        bar.show(MessageBar.Message(MessageBar.Kind.TROUBLE, R.drawable.ic_error, failure.text(purpose), buttons = listOf(button), key = TROUBLE))
     }
 
     // ---- Commercial Break²'s setup (7.1 steps 5 and 6) -------------------------------------
@@ -382,11 +401,12 @@ class Cb2Flows(
      */
     fun updateBar(cb2: Apps.Cb2) {
         dropStaleTrouble(cb2)
-        val busy = Cb2Installer.state.let {
-            (it is Cb2Installer.State.Downloading && it.purpose == Cb2Installer.Purpose.UPDATE) ||
-                (it is Cb2Installer.State.Installing && it.purpose == Cb2Installer.Purpose.UPDATE)
-        }
-        if (busy) return
+        if (updating()) return
+        cb2UpdateBar(cb2)
+        launcherUpdateBar()
+    }
+
+    private fun cb2UpdateBar(cb2: Apps.Cb2) {
         val release = Cb2Updates.available(activity, cb2.version)
         val developers = cb2.debuggable && Cb2Updates.debugVersion(activity) == null
         if (!cb2.installed || Build.VERSION.SDK_INT < 26 || developers || release == null) {
@@ -405,8 +425,36 @@ class Cb2Flows(
                     Cb2Updates.later(activity)
                     bar.hide(UPDATE)
                     toast("OK. It'll ask again tomorrow.")
+                    refresh(null) // the launcher's own update may be next
                 },
             ), key = UPDATE))
+    }
+
+    /**
+     * The launcher's own update (7.3): "Commercial Break Launcher 0.9.1 is available." with Update
+     * and Later, while GitHub's latest release is newer than this launcher and Later wasn't
+     * pressed in the last day. Like CB²'s it never replaces another message (CB²'s update goes
+     * first; this one shows once that one is dealt with).
+     */
+    private fun launcherUpdateBar() {
+        val release = LauncherUpdates.available(activity)
+        if (Build.VERSION.SDK_INT < 26 || release == null) {
+            bar.hide(LAUNCHER_UPDATE)
+            return
+        }
+        val current = bar.current
+        if (current != null && current.key != LAUNCHER_UPDATE) return
+        val text = "Commercial Break Launcher ${release.version} is available."
+        if (current?.text == text) return
+        bar.show(MessageBar.Message(MessageBar.Kind.NORMAL, R.drawable.ic_download, text,
+            buttons = listOf(
+                "Update" to { begin(Cb2Installer.Purpose.SELF, release) },
+                "Later" to {
+                    LauncherUpdates.later(activity)
+                    bar.hide(LAUNCHER_UPDATE)
+                    toast("OK. It'll ask again tomorrow.")
+                },
+            ), key = LAUNCHER_UPDATE))
     }
 
     /**
@@ -420,12 +468,23 @@ class Cb2Flows(
         val over = when (troublePurpose) {
             Cb2Installer.Purpose.INSTALL -> cb2.installed
             Cb2Installer.Purpose.UPDATE -> !cb2.installed || Cb2Updates.available(activity, cb2.version) == null
+            Cb2Installer.Purpose.SELF -> LauncherUpdates.available(activity) == null
             null -> false
         }
         if (over) bar.hide(TROUBLE)
     }
 
     // ---- Helpers --------------------------------------------------------------------------------
+
+    /** An update (CB²'s or the launcher's) is downloading or installing: its progress owns the bar. */
+    private fun updating(): Boolean = when (val state = Cb2Installer.state) {
+        is Cb2Installer.State.Downloading -> state.purpose != Cb2Installer.Purpose.INSTALL
+        is Cb2Installer.State.Installing -> state.purpose != Cb2Installer.Purpose.INSTALL
+        else -> false
+    }
+
+    private fun appName(purpose: Cb2Installer.Purpose) =
+        if (purpose == Cb2Installer.Purpose.SELF) "Commercial Break Launcher" else "Commercial Break²"
 
     private fun fireTv() = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
 
@@ -441,6 +500,7 @@ class Cb2Flows(
         private const val TAG = "Cb2Flows"
         // The message bar's keys.
         private const val UPDATE = "cb2-update"
+        private const val LAUNCHER_UPDATE = "launcher-update"
         private const val PROGRESS = "cb2-progress"
         private const val TROUBLE = "cb2-trouble"
         // Preferences: the "install unknown apps" setting was opened, to carry on after it.
