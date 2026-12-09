@@ -38,9 +38,10 @@ The reason to use this launcher. From a fresh TV to ad-free TV in as few presses
 
 ### 3. First release
 
-- The launcher's own release key (kept like Commercial Break²'s: outside the repo) and signed release builds.
-- Self-updating from GitHub releases, as Commercial Break² does.
-- A guide with screenshots, release notes (the GitHub repository exists, private).
+- The launcher's own release key (kept like Commercial Break²'s: outside the repo) and signed release builds. **Done:** the key exists, `tools/release.ps1` builds, checks and (on the owner's say) publishes a release ([development.md](development.md), Releasing).
+- Self-updating from GitHub releases, as Commercial Break² does. **Done** (`LauncherUpdates.kt`, spec 7.3b); a pre-release is the beta channel.
+- A guide with screenshots, release notes (the GitHub repository exists, private; the owner makes it public when the first release is published).
+- **First release: 0.9.0**, published as a GitHub pre-release until the signed build has passed full QA.
 
 ### Later (not planned yet)
 

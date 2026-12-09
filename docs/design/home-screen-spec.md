@@ -291,6 +291,16 @@ The bar goes away when the button's action succeeds, or with Close / after the n
 4. Failures use the same messages as 7.2.
 5. If CB² updates itself first, the bar goes away (the launcher sees the new version).
 
+### 7.3b The launcher updates itself
+
+Milestone 3. The same bar, the same two buttons, the launcher's own releases (`sirkuttin/commercial-break-launcher` on GitHub; a pre-release is never offered).
+
+1. Message bar (normal), download icon: "Commercial Break Launcher 0.9.1 is available." Buttons **Update** and **Later**. Checked against GitHub at most once a day, whether or not CB² is installed (Android 8+). Later: toast "OK. It'll ask again tomorrow." and the bar goes for a day.
+2. Update: the bar shows "Downloading Commercial Break Launcher 0.9.1…" with the progress bar and no buttons, then "Installing…". The first time, the TV's "install unknown apps" panel of 7.1 step 2 comes first (title "Update Commercial Break Launcher"), and the download starts when the user comes back.
+3. Android asks once ("Do you want to update this app?"). Update: Android ends the running launcher and the new version starts (the bar is gone: it is the version on offer; a toast "Commercial Break Launcher is up to date." if the old one hears the answer). Cancel: toast "Update cancelled. It'll ask again tomorrow."
+4. Failures use the messages of 7.2 with "Commercial Break Launcher" in place of Commercial Break², and Try again. One more: a launcher not signed with the release key (a developer's build) says "This copy of Commercial Break Launcher didn't come from a release, so it can't update itself." (Close only), before anything is downloaded.
+5. Both updates on offer: one message at a time; the one that came first stays, the other shows once it is dealt with. The launcher's offer never replaces a failure or No internet.
+
 ### 7.4 Commercial Break² too old
 
 (w10) The installed CB² is older than the written agreement needs: the services still work (today's guess), Continue watching is missing, and the message bar (normal), info icon, says "This Commercial Break² (0.8.4) is too old for Continue watching." with **Update** (the same flow as 7.3).
