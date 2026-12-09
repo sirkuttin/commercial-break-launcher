@@ -68,7 +68,8 @@ A row appears only when it has something in it; no row ever shows an empty messa
 | Top bar | round buttons 44 at 12 from the top; clock 32 sp |
 | Focused tile | grows to 110%, elevation 8; outline 3 white (#FFFFFF), with a dark ring 2 (#141416, corners 5 against the outer 8) directly inside it so it shows on near-white banners; while moving: the outer ring yellow (#FFD400), same dark ring. Drawn over the banner's outer 5 (UX review section 3) |
 | Phone app icon inside its square | 48, centred |
-| Square tile icon (shortcuts, inputs, buttons) | 32, label 11 sp under it, up to 2 lines |
+| Square tile icon (shortcuts, inputs, buttons) | 32, label 12 sp under it, up to 2 lines (UX review P8, was 11) |
+| Below the last row | 32 (was 20): a TV that crops its edge still leaves the last row clear (UX review P12) |
 
 Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. The focused tile's 10% growth must never touch the row title above it (that is why titles sit 30 above). At 720p the dp sizes are the same, so the layout is the same; check it.
 
@@ -92,11 +93,11 @@ Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. Th
 
 ### 5.1 Top bar (unchanged)
 
-Left: Search (mic), All apps (grid). Right: notifications bell (no count: Android keeps the number to the TV's own apps), network symbol (red and crossed out when there's no network), gear, clock. Built as today (`TopBar.kt`), including the new rule that Left from the first button and Right from the last go nowhere.
+Left: Search (mic; shown only where the TV resolves the Assistant or its search screen, so a TV with neither has no dead button: UX review P9), All apps (grid). Right: notifications bell (no count: Android keeps the number to the TV's own apps), network symbol (red and crossed out when there's no network), gear, clock. Built as today (`TopBar.kt`), including the new rule that Left from the first button and Right from the last go nowhere.
 
 ### 5.2 Now playing
 
-**What you see:** while any app plays music or video in the background (Pandora, Spotify, a YouTube video in the background), a row titled "Now playing" at the very top: one wide card (the track's artwork, or the app's banner if there is none; the title in 18 sp bold; artist and app name in 12 sp grey; a 4 dp progress bar along the bottom in #FFD54A when the app reports position and length), then a **Pause** (or **Play**) square and a **Next** square. The card goes away when playback stops; it stays while paused.
+**What you see:** while any app plays music or video in the background (Pandora, Spotify, a YouTube video in the background), a row titled "Now playing" at the very top: one wide card (the track's artwork, or the app's banner if there is none; the title in 18 sp bold; artist and app name in 12 sp grey; a 4 dp progress bar along the bottom in #FFD54A when the app reports position and length), then a **Pause** (or **Play**) square and a **Next** square. The card goes away when playback stops; it stays while paused. **No name under the row** for the card or its squares: the card already says the title and the app, and each square carries its own label (UX review P4).
 
 **What it does:**
 - Select on the card: opens the playing app (its launch intent, or the session's `sessionActivity` if it has one).
@@ -195,7 +196,7 @@ A **side panel on the right** (like Settings: 380 dp wide, the home screen dimme
 
 Short messages after an action (a toast at the bottom, about 3 s):
 - Add to favorites: "Pandora added to Favorites, at the end of the row."
-- Remove a service from favorites: "Tubi CB² removed. Add it back from the gear: Settings, Commercial Break² services."
+- Remove a service from favorites: "Tubi CB² removed. Add it back in Settings." (shorter, UX review P11; Settings, Commercial Break² services, is where it comes back)
 - Hide: "Pandora is hidden from the home screen. It's still in All apps."
 - Show on home screen: "Pandora is back on the home screen."
 
@@ -223,7 +224,11 @@ The side panel as today, items in this order, each shown only when it applies:
 4. **Apps row order** ("Arranged by you. Select to sort it automatically again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
 5. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
 6. **TV settings**.
-7. The launcher's version.
+7. The launcher's version, and under it in grey (#9A9AA2, 14 sp) the line "Hold Select for options."
+
+"**Commercial Break² services**" counts only services the user removed while CB²'s first-time setup is pending (the chosen ones then show at the front of Favorites without being added, 5.3, so they aren't "not in Favorites"); once it's set up, every chosen service that isn't a favorite counts. With five or six items the panel is taller than the screen: when the last item gets the focus the panel scrolls to its end, so the version and the hint show in full.
+
+**The hint toast** (UX review P10): the first time a tile in Favorites, Continue watching or Apps keeps the focus for about 8 s with nothing else going on, a toast says "Hold Select for options." It isn't shown during Move, with a menu or panel open, with the message bar showing, or if a key was pressed meanwhile (then it asks again 8 s later), and it is shown once, ever.
 
 ### 5.12 The message bar
 
@@ -262,7 +267,7 @@ Designed 2026-11-30 at the owner's request ("draw all the things"); pictures `ou
 
 ### 7.1 A new TV: installing Commercial Break²
 
-1. **First start without CB²** (w01): Favorites holds only the Get Commercial Break² tile, focused. No Continue watching. Apps and TV shortcuts as usual.
+1. **First start without CB²** (w01): Favorites holds only the Get Commercial Break² tile, focused, with a one-sentence caption after the row title, in grey (#9A9AA2, 13 sp, one line): "Commercial Break² gives you ad-free YouTube, Tubi, Pluto TV, Paramount+ and Prime Video here." No other promotion, ever. The rows don't move; the caption goes with the tile. No Continue watching. Apps and TV shortcuts as usual.
 2. **Select it, the first time** (w02), if the TV doesn't yet let the launcher install apps (`PackageManager.canRequestPackageInstalls()` is false): a side panel, title "Install Commercial Break²", text: "This TV only installs apps from the Play Store unless you allow others. Next: in the list that opens, switch on **Commercial Break Launcher**, then press Back. The download starts by itself." Items: **Open the setting** (`Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for our package; on Fire TV the switch is under Developer options, so there the text names that place) and **Not now**. When the user comes back and it's allowed, the download starts by itself; if it still isn't allowed, nothing happens (the tile stays).
 3. **Downloading** (w03): the tile's small line becomes "Downloading… 60%" with a 4 dp yellow progress bar along its bottom. The user can move around and use other apps meanwhile; Select on the tile does nothing while it downloads.
 4. **Android's question** (w04): the system's own "Do you want to install this app?" (we don't draw it). Cancel → toast "Install cancelled. Select Get Commercial Break² to try again." and the tile is back to normal.
